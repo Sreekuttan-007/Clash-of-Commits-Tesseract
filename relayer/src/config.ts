@@ -18,6 +18,9 @@ export interface RelayerConfig {
   demoMode: boolean;
   githubToken: string | undefined;
   corsOrigin: string;
+  /** Optional: turns on the graph's AI helper (POST /explain). */
+  groqApiKey: string | undefined;
+  groqModel: string | undefined;
   eventTtlSeconds: number;
 }
 
@@ -87,6 +90,8 @@ export function loadConfig(env: NodeJS.ProcessEnv, deploymentsDir: string): Rela
     demoMode: env.DEMO_MODE === "true",
     githubToken: env.GITHUB_TOKEN || undefined,
     corsOrigin: env.WEB_ORIGIN ?? "http://localhost:5173",
+    groqApiKey: env.GROQ_API_KEY || undefined,
+    groqModel: env.GROQ_MODEL || undefined,
     eventTtlSeconds: integer(env, "EVENT_TTL_SECONDS", 600),
   };
 }

@@ -14,9 +14,9 @@ function stored(): Theme | null {
   }
 }
 
-/** The saved choice, else the operating system's preference. */
+/** The saved choice, else light: the workspace is designed light-first. */
 export function resolveTheme(): Theme {
-  return stored() ?? (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  return stored() ?? "light";
 }
 
 function apply(theme: Theme): void {

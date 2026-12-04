@@ -14,6 +14,7 @@ const row = (page: Page, name: RegExp) => page.getByRole("row", { name });
 
 test("the demo flow: release, claim, approve, cascade, withdraw", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Continue with demo wallet" }).click();
 
   // 1. The ecosystem graph: one upstream library and two dependents.
   await expect(page.getByRole("heading", { name: "Kascade" })).toBeVisible();

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { Play } from "lucide-react";
 import { useReadContract } from "wagmi";
+import { Button } from "@/components/ui/button";
+import { cascadeFromPreview, type Cascade } from "@/lib/cascade";
 import { Section } from "@/components/ui/card";
 import { Label, Select } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,9 +42,12 @@ const STEP_TEXT: Record<number, (s: Step) => string> = {
 export function BlastRadiusPanel({
   ecosystem,
   onAffectedChange,
+  onPlay,
 }: {
   ecosystem: Ecosystem | undefined;
   onAffectedChange: (commitments: Set<number>, projects: Set<string>) => void;
+  /** Plays this preview as an animated dry run on the graph. */
+  onPlay?: (cascade: Cascade) => void;
 }) {
   const { blast } = useContracts();
   const upstreams = useMemo(() => {
@@ -124,10 +130,26 @@ export function BlastRadiusPanel({
         <p className="text-sm text-muted">Nothing is subscribed to this kind of event yet.</p>
       ) : (
         <>
-          <p className="text-sm" aria-live="polite">
-            <strong className="font-semibold tabular-nums">{formatEth(totalWei)} ETH</strong> would move across{" "}
-            {steps.filter((s) => s.kind === StepKind.Executed).length} payouts.
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm" aria-live="polite">
+              <strong className="font-semibold tabular-nums">{formatEth(totalWei)} ETH</strong> would move across{" "}
+              {steps.filter((s) => s.kind === StepKind.Executed).length} payouts.
+            </p>
+            {onPlay && ecosystem && (
+              <Button
+                variant="primary"
+                size="sm"
+                className="shrink-0"
+                onClick={() => {
+                  const cascade = cascadeFromPreview(steps, ecosystem, chosen as `0x${string}`);
+                  if (cascade) onPlay(cascade);
+                }}
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden />
+                Play cascade
+              </Button>
+            )}
+          </div>
           <ol className="space-y-1.5" aria-label="Cascade order">
             {steps.map((step, i) => (
               <li key={i} className="grid grid-cols-[1.5rem_1fr] gap-1 text-sm" style={{ paddingLeft: Math.min(step.depth, 4) * 14 }}>

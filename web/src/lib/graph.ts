@@ -1,4 +1,5 @@
 import type { Edge, Node } from "@xyflow/react";
+import type { CascadeKind } from "./cascade";
 import {
   ACTION_LABEL,
   type Commitment,
@@ -23,6 +24,29 @@ export interface ProjectNodeData extends Record<string, unknown> {
   liveCount: number;
   affected: boolean;
   selected: boolean;
+  /** Set while a cascade plays: this project is where it starts. */
+  cascade?: { key: number; source: boolean };
+  signal?: NodeSignal;
+}
+
+/** A dependency signal reaching this node after a click. */
+export interface NodeSignal {
+  key: number;
+  origin: boolean;
+  /** When the signal arrives. */
+  delayMs: number;
+}
+
+/** What a cascade does to one commitment node while it plays. */
+export interface NodeCascade {
+  key: number;
+  /** When the burst reaches this node. */
+  delayMs: number;
+  /** The last thing that happens to it in this cascade. */
+  kind: CascadeKind;
+  amountWei: bigint;
+  /** Escrow left afterwards, as a percentage of what it held. */
+  leftPct: number;
 }
 
 export interface CommitmentNodeData extends Record<string, unknown> {
@@ -33,6 +57,8 @@ export interface CommitmentNodeData extends Record<string, unknown> {
   selected: boolean;
   /** Short phrase for the WHEN part, e.g. "lib-a ≥ Major release". */
   when: string;
+  cascade?: NodeCascade;
+  signal?: NodeSignal;
 }
 
 export interface PulseEdgeData extends Record<string, unknown> {

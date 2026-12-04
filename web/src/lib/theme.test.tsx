@@ -12,8 +12,7 @@ beforeEach(() => {
 });
 
 describe("theme", () => {
-  it("falls back to the system preference when nothing is saved", () => {
-    window.matchMedia = ((query: string) => ({ matches: query.includes("light"), media: query })) as typeof window.matchMedia;
+  it("defaults to the light theme when nothing is saved", () => {
     expect(resolveTheme()).toBe("light");
   });
 

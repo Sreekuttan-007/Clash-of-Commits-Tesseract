@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { verifySignature } from "./hmac.js";
+import { InvalidFacts, MAX_FACTS_LENGTH, type Explainer } from "./explain.js";
 import type { Logger } from "./logger.js";
 import { DEMO_REPOSITORIES, buildSimulation, sendSignedWebhook, type DemoRepository, type SimulationKind } from "./simulate.js";
 import type { DeliveryStore } from "./store.js";
@@ -15,6 +16,8 @@ export interface ServerOptions {
   corsOrigin: string;
   /** Enables POST /dev/simulate. Never enable on a public deployment. */
   demo?: { baseUrl: string };
+  /** Enables POST /explain (the graph's AI helper). Absent when no GROQ_API_KEY is set. */
+  explain?: Explainer;
   maxBodyBytes?: number;
   now?: () => number;
 }
@@ -115,6 +118,24 @@ export function createRelayerServer(options: ServerOptions): Server {
     sendJson(response, result.status === 202 ? 200 : 502, result);
   }
 
+  async function handleExplain(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (!options.explain) return sendJson(response, 503, { error: "AI helper not configured" });
+    let facts: unknown;
+    try {
+      facts = (JSON.parse((await readRawBody(request, MAX_FACTS_LENGTH * 4)).toString("utf8") || "{}") as { facts?: unknown }).facts;
+    } catch {
+      return sendJson(response, 400, { error: "body must be JSON" });
+    }
+    if (typeof facts !== "string") return sendJson(response, 400, { error: "facts must be a string" });
+    try {
+      sendJson(response, 200, { text: await options.explain(facts) });
+    } catch (error) {
+      if (error instanceof InvalidFacts || error instanceof BodyTooLarge) return sendJson(response, 400, { error: error.message || "body too large" });
+      log.warn("explain failed", { error: error instanceof Error ? error.message : String(error) });
+      sendJson(response, 502, { error: "AI helper unavailable" });
+    }
+  }
+
   return createServer((request, response) => {
     response.setHeader("access-control-allow-origin", options.corsOrigin);
     response.setHeader("access-control-allow-headers", "content-type");
@@ -125,10 +146,13 @@ export function createRelayerServer(options: ServerOptions): Server {
       switch (route) {
         case "OPTIONS /dev/simulate":
         case "OPTIONS /deliveries":
+        case "OPTIONS /explain":
           response.writeHead(204).end();
           return;
         case "POST /webhooks/github":
           return handleWebhook(request, response);
+        case "POST /explain":
+          return handleExplain(request, response);
         case "POST /dev/simulate":
           return handleSimulation(request, response);
         case "GET /deliveries":

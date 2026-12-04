@@ -18,6 +18,7 @@
     "test:relayer": "npm test --prefix relayer",
     "test:web": "npm test --prefix web",
     "test:e2e": "node scripts/e2e.mjs",
+    "demo:play": "node scripts/demo-play.mjs",
     "typecheck": "npm run typecheck --prefix relayer && npm run typecheck --prefix web",
     "fmt:check": "forge fmt --check --root contracts",
     "reconcile": "npm run reconcile --prefix relayer --"

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createPublicClient, http } from "viem";
 import { createViemSubmitter } from "./chain.js";
 import { loadConfig } from "./config.js";
+import { createExplainer } from "./explain.js";
 import { eventAdapterAbi } from "./generated/abis.js";
 import { DemoTagResolver, GitHubTagResolver } from "./githubApi.js";
 import { jsonLogger as log } from "./logger.js";
@@ -58,6 +59,7 @@ const server = createRelayerServer({
   secrets: config.webhookSecrets,
   corsOrigin: config.corsOrigin,
   onAccepted: () => worker.wake(),
+  explain: config.groqApiKey ? createExplainer({ apiKey: config.groqApiKey, model: config.groqModel }) : undefined,
   demo: config.demoMode ? { baseUrl: `http://127.0.0.1:${config.port}` } : undefined,
 });
 

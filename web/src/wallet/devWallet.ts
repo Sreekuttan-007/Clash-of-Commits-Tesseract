@@ -89,9 +89,13 @@ export function devWalletConnector(options: DevWalletOptions) {
       type: "kascade-dev",
       async setup() {},
       async connect() {
+        setSignedOut(false);
         return { accounts: [provider.active], chainId: options.chainId } as never;
       },
-      async disconnect() {},
+      async disconnect() {
+        // Remember a sign-out, so a page reload does not quietly sign the demo wallet back in.
+        setSignedOut(true);
+      },
       async getAccounts() {
         return [provider.active];
       },
@@ -102,7 +106,7 @@ export function devWalletConnector(options: DevWalletOptions) {
         return provider;
       },
       async isAuthorized() {
-        return true;
+        return !signedOut();
       },
       onAccountsChanged(accounts: string[]) {
         config.emitter.emit("change", { accounts: accounts.map((a) => getAddress(a)) });
@@ -113,6 +117,25 @@ export function devWalletConnector(options: DevWalletOptions) {
       },
     };
   });
+}
+
+const SIGNED_OUT_KEY = "kascade:dev-signed-out";
+
+function signedOut(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_OUT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setSignedOut(value: boolean): void {
+  try {
+    if (value) localStorage.setItem(SIGNED_OUT_KEY, "1");
+    else localStorage.removeItem(SIGNED_OUT_KEY);
+  } catch {
+    // storage blocked: sign-out lasts for this page only
+  }
 }
 
 /** The dev wallet as a RainbowKit wallet, so it appears in the connect dialog. */

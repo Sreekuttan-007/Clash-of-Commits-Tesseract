@@ -18,6 +18,7 @@ const row = (page: Page, name: RegExp) => page.getByRole("row", { name });
 
 test("a security advisory pauses grants, funds a patch bounty, and resumes them", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Continue with demo wallet" }).click();
   await expect(row(page, /Commitment #3/)).toContainText("Armed");
 
   await page.getByRole("button", { name: "Publish security advisory" }).click();

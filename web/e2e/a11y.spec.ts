@@ -9,6 +9,7 @@ for (const theme of ["dark", "light"] as const) {
   test(`every tab passes axe (WCAG 2.1 AA) in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("kascade:theme", t), theme);
     await page.goto("/");
+    await page.getByRole("button", { name: "Continue with demo wallet" }).click();
     await expect(page.getByRole("heading", { name: "Kascade" })).toBeVisible();
 
     for (const tab of TABS) {

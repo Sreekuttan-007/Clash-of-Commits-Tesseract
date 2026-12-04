@@ -11,8 +11,10 @@ export function AccountSwitcher() {
   if (connector?.id !== "kascade-dev") return null;
 
   return (
-    <div className="min-w-[210px]">
-      <Label htmlFor="persona">Act as</Label>
+    <div className="flex items-center gap-2">
+      <Label htmlFor="persona" className="mb-0 whitespace-nowrap text-xs text-muted">
+        Act as
+      </Label>
       <Select id="persona" value={address ?? ""} onChange={(e) => devWalletControl.select(e.target.value as `0x${string}`)}>
         {accounts.map((a) => (
           <option key={a.address} value={a.address}>

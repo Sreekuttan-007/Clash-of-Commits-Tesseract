@@ -34,7 +34,7 @@ jobs:
       - name: Test
         run: forge test -vvv --root contracts
       - name: Gas snapshot (fails on a regression over 3%)
-        run: forge snapshot --check --tolerance 3 --no-match-test "Fuzz|fuzz|invariant" --root contracts
+        run: forge snapshot --check contracts/.gas-snapshot --tolerance 3 --no-match-test "Fuzz|fuzz|invariant" --root contracts
       - name: ABIs are up to date
         run: |
           node scripts/export-abis.mjs
@@ -121,4 +121,33 @@ jobs:
         if: failure()
         with:
           name: playwright-traces
+          path: web/test-results
+
+  ui-breaker:
+    name: UI circuit breaker (Playwright, fresh chain)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1 # same as local, so gas snapshots match
+      - run: npm ci --ignore-scripts
+      - run: npm ci --prefix contracts && npm ci --prefix relayer && npm ci --prefix web
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Run the circuit breaker scenario
+        run: npx playwright test breaker # starts `npm run dev` itself
+        working-directory: web
+        env:
+          E2E_SCENARIO: breaker
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces-breaker
           path: web/test-results

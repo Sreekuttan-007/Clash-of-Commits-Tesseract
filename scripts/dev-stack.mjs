@@ -79,6 +79,8 @@ function publishDeployment() {
 }
 
 await waitForChain(env.RPC_URL);
+// Foundry only writes inside existing allowed paths, and a fresh clone has no deployments/ yet.
+mkdirSync(join(root, "deployments"), { recursive: true });
 runScript("Deploy.s.sol");
 runScript("SeedDemo.s.sol");
 publishDeployment();

@@ -1,36 +1,88 @@
-// Sends a signed GitHub `release.published` webhook to the relayer, exactly as GitHub would.
-// Usage: npm run simulate -- [--repo acme/lib-a] [--tag v2.0.0] [--notes "[critical] ..."]
-import { parseArgs } from "node:util";
-import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildReleasePayload, signGitHubPayload } from "./github.js";
+import { randomUUID } from "node:crypto";
+import { signPayload } from "./hmac.js";
 
-const envFile = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".env");
-if (existsSync(envFile)) process.loadEnvFile(envFile);
+/** The demo ecosystem. Ids match contracts/script/SeedDemo.s.sol. */
+export const DEMO_REPOSITORIES = {
+  "acme/lib-a": 1001,
+  "acme/project-b": 1002,
+  "acme/project-c": 1003,
+} as const;
 
-const { values } = parseArgs({
-  options: {
-    repo: { type: "string", default: "acme/lib-a" },
-    tag: { type: "string", default: "v2.0.0" },
-    notes: { type: "string", default: "[critical] Removes the deprecated v1 API." },
-    url: { type: "string", default: `http://localhost:${process.env.RELAYER_PORT ?? 8787}/webhooks/github` },
-  },
-});
+export type DemoRepository = keyof typeof DEMO_REPOSITORIES;
 
-const secret = process.env.GITHUB_WEBHOOK_SECRET;
-if (!secret) throw new Error("GITHUB_WEBHOOK_SECRET is not set. Copy .env.example to .env.");
+export type SimulationKind = "release" | "advisory";
 
-const body = JSON.stringify(buildReleasePayload({ repo: values.repo, tag: values.tag, notes: values.notes }));
-const response = await fetch(values.url, {
-  method: "POST",
-  headers: {
-    "content-type": "application/json",
-    "x-github-event": "release",
-    "x-hub-signature-256": signGitHubPayload(body, secret),
-  },
-  body,
-});
+export interface SimulatedWebhook {
+  eventName: string;
+  payload: Record<string, unknown>;
+}
 
-console.log(response.status, JSON.stringify(await response.json(), null, 2));
-process.exitCode = response.ok ? 0 : 1;
+const repositoryOf = (fullName: DemoRepository) => ({ id: DEMO_REPOSITORIES[fullName], full_name: fullName });
+
+/** A `release.published` payload shaped like GitHub's, with a critical security note. */
+export function buildCriticalRelease(repo: DemoRepository, uniqueId: number, publishedAt = new Date()): SimulatedWebhook {
+  const tag = `v${uniqueId % 90 + 2}.0.0`;
+  return {
+    eventName: "release",
+    payload: {
+      action: "published",
+      release: {
+        id: uniqueId,
+        tag_name: tag,
+        name: `${tag} [critical]`,
+        body: "[critical] Fixes a remote code execution vulnerability. BREAKING CHANGE: the parse() API is removed.",
+        draft: false,
+        prerelease: false,
+        immutable: true,
+        target_commitish: "main",
+        published_at: publishedAt.toISOString(),
+      },
+      repository: repositoryOf(repo),
+    },
+  };
+}
+
+/** A `repository_advisory.published` payload shaped like GitHub's. */
+export function buildAdvisory(repo: DemoRepository, uniqueId: number, publishedAt = new Date()): SimulatedWebhook {
+  return {
+    eventName: "repository_advisory",
+    payload: {
+      action: "published",
+      repository_advisory: {
+        ghsa_id: `GHSA-demo-${uniqueId}`,
+        summary: "Prototype pollution in lib-a",
+        severity: "critical",
+        published_at: publishedAt.toISOString(),
+      },
+      repository: repositoryOf(repo),
+    },
+  };
+}
+
+export function buildSimulation(kind: SimulationKind, repo: DemoRepository, uniqueId: number): SimulatedWebhook {
+  return kind === "release" ? buildCriticalRelease(repo, uniqueId) : buildAdvisory(repo, uniqueId);
+}
+
+/**
+ * POSTs a webhook to the relayer exactly as GitHub would: raw JSON body, an HMAC-SHA256
+ * signature header, and the delivery and event headers. Used by the demo control panel.
+ */
+export async function sendSignedWebhook(
+  url: string,
+  secret: string,
+  webhook: SimulatedWebhook,
+  deliveryId: string = randomUUID(),
+): Promise<{ status: number; deliveryId: string; body: unknown }> {
+  const raw = JSON.stringify(webhook.payload);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-github-event": webhook.eventName,
+      "x-github-delivery": deliveryId,
+      "x-hub-signature-256": signPayload(raw, secret),
+    },
+    body: raw,
+  });
+  return { status: response.status, deliveryId, body: await response.json().catch(() => null) };
+}

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kascade workflow</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: radial-gradient(ellipse at 50% 40%, #fbedcc 0%, #f1d9a4 70%, #e9cb8b 100%);
+    color: #2a1e12;
+    padding: 56px 80px 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .kicker { font-size: 26px; font-weight: 700; letter-spacing: 3px; color: #9a5b00; display: flex; align-items: center; gap: 14px; }
+  .kicker::before { content: ""; width: 10px; height: 34px; background: #c8811a; display: inline-block; }
+  h1 { font-size: 58px; font-weight: 800; margin: 8px 0 6px; }
+  .rule { font-size: 26px; font-style: italic; color: #9a5b00; margin-bottom: 40px; }
+  .rule b { font-style: normal; color: #2a1e12; }
+
+  .row { display: flex; align-items: stretch; gap: 0; }
+  .row.reverse { flex-direction: row-reverse; }
+  .card {
+    width: 300px; min-height: 196px;
+    border-radius: 22px; padding: 22px 22px 20px;
+    background: rgba(255, 248, 232, 0.88);
+    border: 2px solid #c8811a;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+    position: relative;
+  }
+  .card.chain { background: #2a1e12; border-color: #2a1e12; color: #f8ead0; }
+  .card.chain .who { color: #f2c14e; }
+  .card.pay { background: #1f6b46; border-color: #1f6b46; color: #eafaf0; }
+  .card.pay .who { color: #b9f0cf; }
+  .num {
+    position: absolute; top: -20px; left: 20px;
+    width: 42px; height: 42px; border-radius: 50%;
+    background: #c8811a; color: #fff; font-weight: 800; font-size: 21px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 8px rgba(0,0,0,.2);
+  }
+  .who { font-size: 17px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #9a5b00; margin: 8px 0 6px; }
+  .title { font-size: 27px; font-weight: 800; line-height: 1.15; margin-bottom: 8px; }
+  .desc { font-size: 19px; line-height: 1.35; opacity: .92; }
+
+  .arrow { width: 62px; display: flex; align-items: center; justify-content: center; font-size: 46px; color: #9a5b00; font-weight: 700; }
+  .turn { display: flex; justify-content: flex-end; padding-right: 128px; height: 74px; align-items: center; font-size: 50px; color: #9a5b00; font-weight: 700; }
+
+  .bottom { display: flex; gap: 28px; margin-top: 34px; align-items: stretch; }
+  .note {
+    flex: 1; border-radius: 18px; padding: 18px 24px;
+    font-size: 21px; line-height: 1.4;
+    background: rgba(255, 248, 232, 0.8); border: 2px dashed #a3290f; color: #5a1a0a;
+  }
+  .note b { color: #a3290f; }
+  .legend { display: flex; gap: 22px; align-items: center; font-size: 19px; font-weight: 600; padding: 0 6px; }
+  .sw { width: 26px; height: 26px; border-radius: 7px; display: inline-block; vertical-align: middle; margin-right: 8px; }
+
+  .castle { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; background: #2a2622; }
+  .castle::before {
+    content: ""; position: absolute; left: 0; right: 0; top: -22px; height: 22px;
+    background: repeating-linear-gradient(90deg, #2a2622 0 44px, transparent 44px 88px);
+  }
+</style>
+</head>
+<body>
+  <div class="kicker">KASCADE WORKFLOW</div>
+  <h1>One release falls, and the funding follows.</h1>
+  <div class="rule"><b>WHEN</b> lib-a ships a critical release, <b>IF</b> the fix is approved, <b>THEN</b> pay 1 ETH</div>
+
+  <div class="row">
+    <div class="card">
+      <div class="num">1</div>
+      <div class="who">Funder · Project B</div>
+      <div class="title">Lock funds in escrow</div>
+      <div class="desc">Writes the WHEN / IF / THEN rule and deposits 1 ETH before anything breaks</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card">
+      <div class="num">2</div>
+      <div class="who">Upstream · lib-a</div>
+      <div class="title">Critical release on GitHub</div>
+      <div class="desc">lib-a publishes v2.0 and GitHub sends a signed webhook</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card">
+      <div class="num">3</div>
+      <div class="who">Relayer + Oracle</div>
+      <div class="title">Verify and sign</div>
+      <div class="desc">Checks the HMAC signature, classifies the release, signs it as EIP-712</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card chain">
+      <div class="num">4</div>
+      <div class="who">Smart contract</div>
+      <div class="title">Verify on-chain</div>
+      <div class="desc">Checks the oracle's signature, freshness and replay, then triggers the rule</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card chain">
+      <div class="num">5</div>
+      <div class="who">Smart contract</div>
+      <div class="title">Bounty goes live</div>
+      <div class="desc">Project B's 1 ETH migration bounty is now open for anyone to claim</div>
+    </div>
+  </div>
+
+  <div class="turn">↓</div>
+
+  <div class="row reverse">
+    <div class="card">
+      <div class="num">6</div>
+      <div class="who">Contributor</div>
+      <div class="title">Submit the fix</div>
+      <div class="desc">Writes the migration PR and links it to the bounty</div>
+    </div>
+    <div class="arrow">←</div>
+    <div class="card">
+      <div class="num">7</div>
+      <div class="who">Maintainer · Project B</div>
+      <div class="title">Approve the fix</div>
+      <div class="desc">Only an authorised maintainer can approve, never their own PR</div>
+    </div>
+    <div class="arrow">←</div>
+    <div class="card pay">
+      <div class="num">8</div>
+      <div class="who">Escrow</div>
+      <div class="title">Contributor gets paid</div>
+      <div class="desc">1 ETH is released and the contributor withdraws it</div>
+    </div>
+    <div class="arrow">←</div>
+    <div class="card pay">
+      <div class="num">9</div>
+      <div class="who">Domino Engine</div>
+      <div class="title">Next bounty unlocks</div>
+      <div class="desc">B's payout fires C's 0.5 ETH bounty in the same transaction</div>
+    </div>
+    <div class="arrow">←</div>
+    <div class="card pay">
+      <div class="num">10</div>
+      <div class="who">Domino Engine</div>
+      <div class="title">Chain continues</div>
+      <div class="desc">Grants flow back to the lib-a maintainer. Up to 4 levels deep</div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="note"><b>No fix before the deadline?</b> The funder calls refund and gets the full 1 ETH back. Nobody else can touch the money.</div>
+    <div class="legend">
+      <span><span class="sw" style="background:#fff8e8;border:2px solid #c8811a"></span>Off-chain</span>
+      <span><span class="sw" style="background:#2a1e12"></span>On-chain check</span>
+      <span><span class="sw" style="background:#1f6b46"></span>Money moves</span>
+    </div>
+  </div>
+
+  <div class="castle"></div>
+</body>
+</html>

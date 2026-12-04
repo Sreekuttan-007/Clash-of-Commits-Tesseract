@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FOUNDRY_PROFILE: default
+
+jobs:
+  contracts:
+    name: Contracts (fmt, build, test, Slither)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: npm ci --prefix contracts
+      - name: Format
+        run: forge fmt --check --root contracts
+      - name: Build
+        run: forge build --sizes --root contracts
+      - name: Test
+        run: forge test -vvv --root contracts
+      - name: Gas snapshot (fails on a regression over 3%)
+        run: forge snapshot --check --tolerance 3 --no-match-test "Fuzz|fuzz|invariant" --root contracts
+      - name: ABIs are up to date
+        run: |
+          node scripts/export-abis.mjs
+          git diff --exit-code -- relayer/src/generated web/src/generated
+      - name: Slither
+        uses: crytic/slither-action@v0.4.0
+        with:
+          target: contracts/
+          node-version: 22
+          fail-on: high
+          slither-args: --filter-paths "node_modules|lib/|test/|script/" --exclude-dependencies
+
+  relayer:
+    name: Relayer (typecheck, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix relayer
+      - run: npm run typecheck --prefix relayer
+      - run: npm test --prefix relayer
+
+  web:
+    name: Web (typecheck, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix web
+      - run: npm run typecheck --prefix web
+      - run: npm test --prefix web
+      - run: npm run build --prefix web
+
+  scenario:
+    name: Scenario (8 steps against a live chain)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: npm ci --ignore-scripts
+      - run: npm ci --prefix contracts && npm ci --prefix relayer && npm ci --prefix web
+      - run: npm run build
+      - name: Start chain, deploy, seed, relayer
+        run: |
+          npm run chain &
+          npm run stack > stack.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf localhost:8787/healthz && break; sleep 1; done
+          curl -sf localhost:8787/healthz || (cat stack.log; exit 1)
+      - run: node scripts/e2e.mjs
+
+  ui:
+    name: UI smoke test (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: npm ci --ignore-scripts
+      - run: npm ci --prefix contracts && npm ci --prefix relayer && npm ci --prefix web
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Run the demo flow
+        run: npx playwright test # starts `npm run dev` itself
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: web/test-results

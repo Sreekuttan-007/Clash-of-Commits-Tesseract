@@ -1,7 +1,7 @@
 {
-  "name": "@coc/contracts",
+  "name": "@kascade/contracts",
   "private": true,
-  "description": "Solidity sources and Foundry tests for Chain of Consequences",
+  "description": "Solidity sources and Foundry tests for Kascade. forge-std is a git submodule in lib/.",
   "devDependencies": {
     "@openzeppelin/contracts": "5.1.0"
   }

@@ -1,19 +1,22 @@
 {
-  "name": "@coc/relayer",
+  "name": "@kascade/relayer",
   "private": true,
   "type": "module",
-  "description": "Verifies GitHub webhooks, signs upstream events as the oracle and relays them on-chain",
+  "description": "Verifies GitHub webhooks, signs upstream events (EIP-712) and relays them on-chain",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
-    "start": "tsx src/server.ts",
-    "simulate": "tsx src/simulate.ts",
-    "test": "tsx --test src/*.test.ts",
+    "start": "tsx src/main.ts",
+    "reconcile": "tsx src/reconcile-cli.ts",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "viem": "^2.21.0"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^22.10.0",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   }

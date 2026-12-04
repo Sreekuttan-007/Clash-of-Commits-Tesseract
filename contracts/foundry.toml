@@ -21,3 +21,29 @@ local = "${RPC_URL}"
 
 [fmt]
 line_length = 120
+
+[invariant]
+runs = 64
+depth = 48
+fail_on_revert = false
+
+# Lints that do not fit this design, and why:
+#  - calls-loop: every loop is bounded (MAX_SUBSCRIBERS, MAX_CASCADE_STEPS, MAX_PREVIEW_STEPS)
+#    and calls only the trusted vault, registry or allow-listed plugins.
+#  - block-timestamp: expiries and deadlines are days or minutes long; seconds of validator
+#    drift cannot change an outcome.
+#  - unsafe-typecast: every narrowing cast is range-checked or bounded by construction
+#    (see the comment at each site).
+#  - reentrancy-*: every state-changing entry point is `nonReentrant` and updates state before
+#    external calls. The lint does not model OpenZeppelin's guard; Slither does, and runs in CI.
+#  - environment-read-across-mutation: tests warp time on purpose.
+[lint]
+exclude_lints = [
+  "calls-loop",
+  "block-timestamp",
+  "unsafe-typecast",
+  "reentrancy-events",
+  "reentrancy-no-eth",
+  "reentrancy-eth",
+  "environment-read-across-mutation",
+]

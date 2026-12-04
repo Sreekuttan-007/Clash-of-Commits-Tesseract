@@ -1,96 +1,114 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-/// @title ProjectRegistry
-/// @notice Records open-source projects, who maintains them and which upstream
-///         projects they depend on. Commitments can only attach to real dependency edges.
-contract ProjectRegistry {
-    /// @notice Upper bound on declared upstreams, keeping dependency checks cheap.
-    uint256 public constant MAX_UPSTREAMS = 8;
+import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 
+/// @title ProjectRegistry
+/// @notice The ecosystem graph: projects, their maintainers and their dependency edges.
+/// @dev Registering a project is an admin action (the admin is intended to be a timelocked
+///      multisig), so nobody can squat a repository name. Everything else is done by the
+///      project's own maintainers.
+contract ProjectRegistry is AccessControl {
     struct Project {
-        address maintainer;
-        string name;
-        bytes32[] upstreams;
+        uint64 repoId; // numeric GitHub repository id; stable across renames
+        uint32 maintainerCount;
     }
 
     mapping(bytes32 projectId => Project) private _projects;
-    bytes32[] private _projectIds;
+    mapping(uint64 repoId => bytes32 projectId) private _projectByRepo;
+    mapping(bytes32 projectId => mapping(address account => bool)) private _isMaintainer;
+    mapping(bytes32 downstream => mapping(bytes32 upstream => bool)) private _dependsOn;
 
-    event ProjectRegistered(bytes32 indexed projectId, address indexed maintainer, string name, bytes32[] upstreams);
-    event MaintainerTransferred(bytes32 indexed projectId, address indexed previous, address indexed next);
+    event ProjectRegistered(bytes32 indexed projectId, uint64 indexed repoId, string name, address maintainer);
+    event MaintainerAdded(bytes32 indexed projectId, address indexed maintainer);
+    event MaintainerRemoved(bytes32 indexed projectId, address indexed maintainer);
+    event DependencyDeclared(bytes32 indexed downstream, bytes32 indexed upstream);
 
-    error ProjectExists(bytes32 projectId);
-    error UnknownProject(bytes32 projectId);
-    error TooManyUpstreams();
-    error SelfDependency();
-    error NotMaintainer(bytes32 projectId, address caller);
     error ZeroAddress();
+    error InvalidProject();
+    error AlreadyRegistered(bytes32 projectId);
+    error RepositoryTaken(uint64 repoId);
+    error UnknownProject(bytes32 projectId);
+    error NotMaintainer(bytes32 projectId, address caller);
+    error AlreadyMaintainer(bytes32 projectId, address account);
+    error NotAMaintainer(bytes32 projectId, address account);
+    error LastMaintainer(bytes32 projectId);
+    error SelfDependency(bytes32 projectId);
 
-    /// @notice Registers a project. The caller becomes its maintainer.
-    /// @param name Repository full name, e.g. "acme/lib-a". Its keccak256 hash is the project id.
-    /// @param upstreams Ids of already-registered projects this one depends on.
-    /// @return projectId The new project's id.
-    function registerProject(string calldata name, bytes32[] calldata upstreams) external returns (bytes32 projectId) {
-        projectId = keccak256(bytes(name));
-        if (_projects[projectId].maintainer != address(0)) revert ProjectExists(projectId);
-        if (upstreams.length > MAX_UPSTREAMS) revert TooManyUpstreams();
-
-        for (uint256 i; i < upstreams.length; ++i) {
-            if (upstreams[i] == projectId) revert SelfDependency();
-            if (!exists(upstreams[i])) revert UnknownProject(upstreams[i]);
-        }
-
-        Project storage project = _projects[projectId];
-        project.maintainer = msg.sender;
-        project.name = name;
-        project.upstreams = upstreams;
-        _projectIds.push(projectId);
-
-        emit ProjectRegistered(projectId, msg.sender, name, upstreams);
+    constructor(address admin) {
+        if (admin == address(0)) revert ZeroAddress();
+        _grantRole(DEFAULT_ADMIN_ROLE, admin);
     }
 
-    /// @notice Hands a project to a new maintainer.
-    function transferMaintainer(bytes32 projectId, address next) external {
-        Project storage project = _projects[projectId];
-        if (project.maintainer != msg.sender) revert NotMaintainer(projectId, msg.sender);
-        if (next == address(0)) revert ZeroAddress();
-        emit MaintainerTransferred(projectId, msg.sender, next);
-        project.maintainer = next;
+    modifier onlyMaintainer(bytes32 projectId) {
+        if (!_isMaintainer[projectId][msg.sender]) revert NotMaintainer(projectId, msg.sender);
+        _;
     }
 
-    /// @notice True if `projectId` declared `upstreamId` as a dependency.
-    function dependsOn(bytes32 projectId, bytes32 upstreamId) external view returns (bool) {
-        bytes32[] storage upstreams = _projects[projectId].upstreams;
-        for (uint256 i; i < upstreams.length; ++i) {
-            if (upstreams[i] == upstreamId) return true;
-        }
-        return false;
-    }
-
-    /// @notice True if a project with this id has been registered.
-    function exists(bytes32 projectId) public view returns (bool) {
-        return _projects[projectId].maintainer != address(0);
-    }
-
-    /// @notice Current maintainer of a project, or the zero address if unknown.
-    function maintainerOf(bytes32 projectId) external view returns (address) {
-        return _projects[projectId].maintainer;
-    }
-
-    /// @notice Full record of a project.
-    function getProject(bytes32 projectId)
+    /// @notice Adds a project to the graph. `name` is only emitted, for UIs.
+    function registerProject(bytes32 projectId, uint64 repoId, string calldata name, address maintainer)
         external
-        view
-        returns (address maintainer, string memory name, bytes32[] memory upstreams)
+        onlyRole(DEFAULT_ADMIN_ROLE)
     {
-        Project storage project = _projects[projectId];
-        if (project.maintainer == address(0)) revert UnknownProject(projectId);
-        return (project.maintainer, project.name, project.upstreams);
+        if (projectId == bytes32(0) || repoId == 0) revert InvalidProject();
+        if (maintainer == address(0)) revert ZeroAddress();
+        if (_projects[projectId].repoId != 0) revert AlreadyRegistered(projectId);
+        if (_projectByRepo[repoId] != bytes32(0)) revert RepositoryTaken(repoId);
+
+        _projects[projectId] = Project({repoId: repoId, maintainerCount: 1});
+        _projectByRepo[repoId] = projectId;
+        // forge-lint: disable-next-line(missing-events-access-control)
+        _isMaintainer[projectId][maintainer] = true;
+        emit ProjectRegistered(projectId, repoId, name, maintainer);
     }
 
-    /// @notice Every registered project id, in registration order.
-    function allProjectIds() external view returns (bytes32[] memory) {
-        return _projectIds;
+    function addMaintainer(bytes32 projectId, address account) external onlyMaintainer(projectId) {
+        if (account == address(0)) revert ZeroAddress();
+        if (_isMaintainer[projectId][account]) revert AlreadyMaintainer(projectId, account);
+
+        // forge-lint: disable-next-line(missing-events-access-control)
+        _isMaintainer[projectId][account] = true;
+        ++_projects[projectId].maintainerCount;
+        emit MaintainerAdded(projectId, account);
+    }
+
+    function removeMaintainer(bytes32 projectId, address account) external onlyMaintainer(projectId) {
+        if (!_isMaintainer[projectId][account]) revert NotAMaintainer(projectId, account);
+        if (_projects[projectId].maintainerCount == 1) revert LastMaintainer(projectId);
+
+        // forge-lint: disable-next-line(missing-events-access-control)
+        _isMaintainer[projectId][account] = false;
+        --_projects[projectId].maintainerCount;
+        emit MaintainerRemoved(projectId, account);
+    }
+
+    /// @notice Declares that `downstream` depends on `upstream`, adding an edge to the graph.
+    function declareDependency(bytes32 downstream, bytes32 upstream) external onlyMaintainer(downstream) {
+        if (downstream == upstream) revert SelfDependency(downstream);
+        if (_projects[upstream].repoId == 0) revert UnknownProject(upstream);
+
+        _dependsOn[downstream][upstream] = true;
+        emit DependencyDeclared(downstream, upstream);
+    }
+
+    function exists(bytes32 projectId) external view returns (bool) {
+        return _projects[projectId].repoId != 0;
+    }
+
+    function isMaintainer(bytes32 projectId, address account) external view returns (bool) {
+        return _isMaintainer[projectId][account];
+    }
+
+    function dependsOn(bytes32 downstream, bytes32 upstream) external view returns (bool) {
+        return _dependsOn[downstream][upstream];
+    }
+
+    function repoIdOf(bytes32 projectId) external view returns (uint64) {
+        return _projects[projectId].repoId;
+    }
+
+    /// @notice The project registered for a GitHub repository id, or zero.
+    function projectByRepo(uint64 repoId) external view returns (bytes32) {
+        return _projectByRepo[repoId];
     }
 }

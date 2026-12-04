@@ -2,78 +2,127 @@
 pragma solidity ^0.8.24;
 
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
-import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {CommitmentEngine} from "./CommitmentEngine.sol";
-import {ReleaseKind} from "./Types.sol";
+import {IEventSource} from "./interfaces/IEventSource.sol";
+import {ProjectRegistry} from "./ProjectRegistry.sol";
+import {EventKind, Severity, StoredEvent} from "./Types.sol";
 
 /// @title EventAdapter
-/// @notice Brings off-chain upstream events (GitHub releases) on-chain. An event is
-///         accepted only if an address holding ORACLE_ROLE signed it as EIP-712 typed
-///         data, it is fresh, and its id has never been used before.
-/// @dev Anyone may submit a signed event, so the relayer holds no special power: it
-///      cannot forge, alter or replay events. Key separation: the oracle signs, the
-///      relayer pays gas, maintainers approve fixes.
-contract EventAdapter is AccessControl, EIP712 {
-    bytes32 public constant ORACLE_ROLE = keccak256("ORACLE_ROLE");
+/// @notice Verifies upstream events signed off-chain and hands them to the engine.
+/// @dev The relayer observes GitHub and signs an EIP-712 `UpstreamEvent` with an oracle key
+///      that is separate from the key that pays gas, so the account submitting transactions
+///      cannot forge events. This contract recovers the signer (OpenZeppelin ECDSA rejects
+///      malleable high-S signatures), requires `ORACLE_SIGNER_ROLE`, checks the deadline,
+///      marks the semantic `eventId` consumed, and only then notifies the engine.
+contract EventAdapter is EIP712, AccessControl, ReentrancyGuard, IEventSource {
+    /// @notice Role of keys allowed to sign events. Several may be active; rotate by
+    ///         granting the new key and revoking the old one.
+    bytes32 public constant ORACLE_SIGNER_ROLE = keccak256("ORACLE_SIGNER_ROLE");
 
-    bytes32 public constant UPSTREAM_EVENT_TYPEHASH =
-        keccak256("UpstreamEvent(bytes32 eventId,bytes32 upstreamId,uint8 kind,uint64 issuedAt)");
+    bytes32 public constant UPSTREAM_EVENT_TYPEHASH = keccak256(
+        "UpstreamEvent(bytes32 eventId,uint8 kind,uint64 repoId,bytes32 commitSha,uint8 severity,uint64 issuedAt,uint64 deadline)"
+    );
 
-    /// @notice Oldest event the adapter will accept.
-    uint64 public constant MAX_EVENT_AGE = 1 days;
-    /// @notice Tolerated clock difference between the oracle and the chain.
-    uint64 public constant MAX_CLOCK_SKEW = 5 minutes;
-
+    /// @notice The signed payload. Enum fields are `uint8` on the wire.
     struct UpstreamEvent {
-        bytes32 eventId;
-        bytes32 upstreamId;
-        ReleaseKind kind;
+        bytes32 eventId; // keccak256(domain, repository.id, release.id): one id per real-world event
+        uint8 kind;
+        uint64 repoId;
+        bytes32 commitSha; // commit the release tag resolves to, left-aligned in 32 bytes
+        uint8 severity;
         uint64 issuedAt;
+        uint64 deadline;
     }
 
-    CommitmentEngine public immutable engine;
+    ProjectRegistry public immutable registry;
+    CommitmentEngine public engine;
 
-    /// @notice Event ids already delivered (replay protection).
-    mapping(bytes32 eventId => bool) public consumed;
+    mapping(bytes32 eventId => StoredEvent) private _events;
 
-    event EventRelayed(
-        bytes32 indexed eventId, bytes32 indexed upstreamId, ReleaseKind kind, address signer, address submitter
+    event EngineBound(address indexed engine);
+    event EventAccepted(
+        bytes32 indexed eventId,
+        uint64 indexed repoId,
+        EventKind kind,
+        Severity severity,
+        bytes32 commitSha,
+        address signer
     );
 
     error ZeroAddress();
-    error EventAlreadyConsumed(bytes32 eventId);
-    error StaleEvent(uint64 issuedAt);
-    error UntrustedSigner(address signer);
+    error AlreadyBound();
+    error EngineNotBound();
+    error InvalidEvent();
+    error DeadlineExpired(uint64 deadline);
+    error UnauthorizedSigner(address signer);
+    error EventAlreadyProcessed(bytes32 eventId);
+    error UnknownRepository(uint64 repoId);
 
-    constructor(CommitmentEngine engine_, address admin, address oracle)
-        EIP712("ChainOfConsequences.EventAdapter", "1")
-    {
-        if (address(engine_) == address(0) || admin == address(0) || oracle == address(0)) revert ZeroAddress();
-        engine = engine_;
+    constructor(ProjectRegistry registry_, address admin) EIP712("Kascade EventAdapter", "1") {
+        if (address(registry_) == address(0) || admin == address(0)) revert ZeroAddress();
+        registry = registry_;
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
-        _grantRole(ORACLE_ROLE, oracle);
     }
 
-    /// @notice Verifies a signed upstream event and forwards it to the engine.
-    function relay(UpstreamEvent calldata ev, bytes calldata signature) external {
-        if (consumed[ev.eventId]) revert EventAlreadyConsumed(ev.eventId);
-        if (ev.issuedAt > block.timestamp + MAX_CLOCK_SKEW || ev.issuedAt + MAX_EVENT_AGE < block.timestamp) {
-            revert StaleEvent(ev.issuedAt);
+    /// @notice One-time wiring of the engine, needed because the engine takes this adapter
+    ///         in its constructor.
+    function bindEngine(CommitmentEngine engine_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (address(engine) != address(0)) revert AlreadyBound();
+        if (address(engine_) == address(0)) revert ZeroAddress();
+        engine = engine_;
+        emit EngineBound(address(engine_));
+    }
+
+    /// @notice Verifies a signed event, records it and notifies the engine in the same
+    ///         transaction. Anyone may submit; the signature is what authorises the event.
+    function submitEvent(UpstreamEvent calldata ev, bytes calldata signature) external nonReentrant {
+        if (address(engine) == address(0)) revert EngineNotBound();
+        if (block.timestamp > ev.deadline) revert DeadlineExpired(ev.deadline);
+        if (ev.issuedAt == 0 || ev.kind > uint8(type(EventKind).max) || ev.severity > uint8(type(Severity).max)) {
+            revert InvalidEvent();
         }
 
-        address signer = ECDSA.recover(digest(ev), signature);
-        if (!hasRole(ORACLE_ROLE, signer)) revert UntrustedSigner(signer);
+        address signer = ECDSA.recover(_hashEvent(ev), signature);
+        if (!hasRole(ORACLE_SIGNER_ROLE, signer)) revert UnauthorizedSigner(signer);
+        if (_events[ev.eventId].issuedAt != 0) revert EventAlreadyProcessed(ev.eventId);
+        if (registry.projectByRepo(ev.repoId) == bytes32(0)) revert UnknownRepository(ev.repoId);
 
-        consumed[ev.eventId] = true;
-        emit EventRelayed(ev.eventId, ev.upstreamId, ev.kind, signer, msg.sender);
-        engine.handleUpstreamEvent(ev.upstreamId, ev.kind, ev.eventId);
+        // Effects before the interaction: the event is consumed before the engine runs.
+        _events[ev.eventId] = StoredEvent({
+            kind: EventKind(ev.kind), severity: Severity(ev.severity), repoId: ev.repoId, issuedAt: ev.issuedAt
+        });
+        emit EventAccepted(ev.eventId, ev.repoId, EventKind(ev.kind), Severity(ev.severity), ev.commitSha, signer);
+
+        engine.notify(ev.eventId);
     }
 
-    /// @notice The EIP-712 digest the oracle must sign for `ev`.
-    function digest(UpstreamEvent calldata ev) public view returns (bytes32) {
+    /// @inheritdoc IEventSource
+    function getEvent(bytes32 eventId) external view returns (StoredEvent memory) {
+        return _events[eventId];
+    }
+
+    /// @notice EIP-712 digest a signer must sign for `ev`.
+    function hashEvent(UpstreamEvent calldata ev) external view returns (bytes32) {
+        return _hashEvent(ev);
+    }
+
+    function _hashEvent(UpstreamEvent calldata ev) private view returns (bytes32) {
         return _hashTypedDataV4(
-            keccak256(abi.encode(UPSTREAM_EVENT_TYPEHASH, ev.eventId, ev.upstreamId, uint8(ev.kind), ev.issuedAt))
+            keccak256(
+                abi.encode(
+                    UPSTREAM_EVENT_TYPEHASH,
+                    ev.eventId,
+                    ev.kind,
+                    ev.repoId,
+                    ev.commitSha,
+                    ev.severity,
+                    ev.issuedAt,
+                    ev.deadline
+                )
+            )
         );
     }
 }

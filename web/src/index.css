@@ -1,0 +1,102 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+@import "@xyflow/react/dist/style.css";
+
+@theme {
+  --color-bg: #0a0f1f;
+  --color-surface: #111a35;
+  --color-surface-2: #182345;
+  --color-line: #2a3866;
+  --color-fg: #e8edff;
+  --color-muted: #a9b5dc;
+  --color-cyan: #22d3ee;
+  --color-amber: #fbbf24;
+  --color-ok: #34d399;
+  --color-bad: #fb7185;
+  --color-violet: #a78bfa;
+  --color-edge: #3b4b86;
+  --font-display: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Light theme: the same token names with values chosen for contrast on a pale surface.
+ * Accents are darkened so coloured text and filled buttons stay at WCAG AA (4.5:1).
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-surface-2: #edf1f8;
+  --color-line: #d2daea;
+  --color-fg: #0e1630;
+  --color-muted: #4a5a80;
+  --color-cyan: #0b7490;
+  --color-amber: #a8510a;
+  --color-ok: #047857;
+  --color-bad: #be123c;
+  --color-violet: #6d28d9;
+  --color-edge: #9aa9cc;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-bg text-fg font-sans antialiased;
+  }
+  /* Browser surfaces that would otherwise ship unthemed. */
+  ::selection {
+    background: color-mix(in oklab, var(--color-cyan) 32%, transparent);
+    color: var(--color-fg);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  input, select, textarea {
+    caret-color: var(--color-cyan);
+  }
+  td, th, time, output {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Visible focus for every interactive element, keyboard users included. */
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 2px;
+  }
+  /* The display face is for titles only; labels, data and controls use the UI face. */
+  h1, h2 {
+    @apply font-display tracking-tight;
+    text-wrap: balance;
+  }
+}
+
+/* React Flow chrome, themed. */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke-default: var(--color-edge);
+  --xy-controls-button-background-color: var(--color-surface-2);
+  --xy-controls-button-color: var(--color-fg);
+  --xy-controls-button-border-color: var(--color-line);
+  --xy-minimap-background-color: var(--color-surface);
+}
+.react-flow__attribution {
+  background: transparent;
+  color: var(--color-muted);
+}
+.react-flow__attribution a {
+  color: var(--color-muted);
+}
+
+/* Respect users who ask for less motion: stop pulses and transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

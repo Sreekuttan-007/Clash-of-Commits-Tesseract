@@ -1,16 +1,29 @@
 {
-  "name": "chain-of-consequences",
+  "name": "kascade",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "One release falls, and the funding follows. Programmable commitments across the open-source dependency graph.",
   "scripts": {
-    "setup": "npm install --prefix contracts && npm install --prefix relayer && npm install --prefix frontend",
-    "chain": "anvil",
+    "postinstall": "npm run setup",
+    "setup": "git submodule update --init --recursive && npm install --prefix contracts && npm install --prefix relayer && npm install --prefix web",
     "build": "forge build --root contracts && node scripts/export-abis.mjs",
-    "test": "forge test --root contracts && npm test --prefix relayer",
-    "deploy": "node scripts/forge-run.mjs script/Deploy.s.sol",
-    "seed": "node scripts/forge-run.mjs script/SeedDemo.s.sol",
     "abis": "node scripts/export-abis.mjs",
-    "relayer": "npm start --prefix relayer",
-    "web": "npm run dev --prefix frontend"
+    "dev": "concurrently --kill-others --names chain,stack,web --prefix-colors cyan,yellow,magenta \"npm:chain\" \"npm:stack\" \"npm:web\"",
+    "chain": "anvil --chain-id 31337 --silent",
+    "stack": "node scripts/dev-stack.mjs",
+    "web": "npm run dev --prefix web",
+    "test": "npm run test:contracts && npm run test:relayer && npm run test:web",
+    "test:contracts": "forge test --root contracts",
+    "test:relayer": "npm test --prefix relayer",
+    "test:web": "npm test --prefix web",
+    "test:e2e": "node scripts/e2e.mjs",
+    "typecheck": "npm run typecheck --prefix relayer && npm run typecheck --prefix web",
+    "fmt:check": "forge fmt --check --root contracts",
+    "reconcile": "npm run reconcile --prefix relayer --"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "viem": "^2.21.0"
   }
 }

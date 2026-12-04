@@ -3,6 +3,10 @@ node_modules/
 contracts/out/
 contracts/cache/
 contracts/broadcast/
-contracts/lib/
 deployments/*.json
-frontend/dist/
+*.sqlite*
+web/public/deployment.json
+web/dist/
+*.log
+web/test-results/
+web/playwright-report/

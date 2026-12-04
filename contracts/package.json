@@ -1,0 +1,8 @@
+{
+  "name": "@coc/contracts",
+  "private": true,
+  "description": "Solidity sources and Foundry tests for Chain of Consequences",
+  "devDependencies": {
+    "@openzeppelin/contracts": "5.1.0"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "chain-of-consequences",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "npm install --prefix contracts && npm install --prefix relayer && npm install --prefix frontend",
+    "chain": "anvil",
+    "build": "forge build --root contracts && node scripts/export-abis.mjs",
+    "test": "forge test --root contracts && npm test --prefix relayer",
+    "deploy": "node scripts/forge-run.mjs script/Deploy.s.sol",
+    "seed": "node scripts/forge-run.mjs script/SeedDemo.s.sol",
+    "abis": "node scripts/export-abis.mjs",
+    "relayer": "npm start --prefix relayer",
+    "web": "npm run dev --prefix frontend"
+  }
+}

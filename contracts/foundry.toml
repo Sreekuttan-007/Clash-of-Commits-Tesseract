@@ -1,0 +1,23 @@
+[profile.default]
+src = "src"
+out = "out"
+test = "test"
+script = "script"
+libs = ["node_modules", "lib"]
+solc_version = "0.8.26"
+optimizer = true
+optimizer_runs = 200
+fs_permissions = [{ access = "read-write", path = "../deployments" }]
+remappings = [
+  "@openzeppelin/=node_modules/@openzeppelin/",
+  "forge-std/=lib/forge-std/src/",
+]
+
+[fuzz]
+runs = 512
+
+[rpc_endpoints]
+local = "${RPC_URL}"
+
+[fmt]
+line_length = 120

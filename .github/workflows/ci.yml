@@ -24,6 +24,8 @@ jobs:
         with:
           node-version: 22
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1 # same as local, so gas snapshots match
       - run: npm ci --prefix contracts
       - name: Format
         run: forge fmt --check --root contracts
@@ -81,6 +83,8 @@ jobs:
         with:
           node-version: 22
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1 # same as local, so gas snapshots match
       - run: npm ci --ignore-scripts
       - run: npm ci --prefix contracts && npm ci --prefix relayer && npm ci --prefix web
       - run: npm run build
@@ -103,6 +107,8 @@ jobs:
         with:
           node-version: 22
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1 # same as local, so gas snapshots match
       - run: npm ci --ignore-scripts
       - run: npm ci --prefix contracts && npm ci --prefix relayer && npm ci --prefix web
       - run: npm run build

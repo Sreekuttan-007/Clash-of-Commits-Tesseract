@@ -16,13 +16,12 @@ import { TxToasts } from "@/components/TxToasts";
 import { EcosystemGraph } from "@/components/graph/EcosystemGraph";
 import { Card, CardContent } from "@/components/ui/card";
 import { recentFires, useActivity, useLiveRefresh } from "@/hooks/activity";
-import { useDeployment } from "@/hooks/deployment";
+import { useContracts, useDeployment } from "@/hooks/deployment";
 import { useEcosystem } from "@/hooks/ecosystem";
 import { useTx } from "@/hooks/tx";
 import { useViewer } from "@/hooks/viewer";
 import type { GraphSelection } from "@/lib/graph";
 import { cn } from "@/lib/utils";
-import { useContracts } from "@/hooks/deployment";
 
 const TABS = [
   { value: "graph", label: "Ecosystem", icon: GitBranch },

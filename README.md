@@ -1,4 +1,5 @@
 # Kascade
+n[![CI](https://github.com/Sreekuttan-007/Clash-of-Commits-Tesseract/actions/workflows/ci.yml/badge.svg)](https://github.com/Sreekuttan-007/Clash-of-Commits-Tesseract/actions/workflows/ci.yml)
 
 > **One release falls, and the funding follows.**
 

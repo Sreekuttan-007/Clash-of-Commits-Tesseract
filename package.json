@@ -28,7 +28,7 @@
     "reconcile": "npm run reconcile --prefix relayer --"
   },
   "devDependencies": {
-    "concurrently": "^9.1.0",
+    "concurrently": "^10.0.7",
     "prettier": "^3.10.2",
     "viem": "^2.21.0"
   }

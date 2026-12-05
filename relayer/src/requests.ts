@@ -15,6 +15,7 @@ export const SimulateBodySchema = z.object({
   repo: z.enum(demoRepositories).default("acme/lib-a"),
 });
 
+/** A parsed request body, or why it was rejected. */
 export type BodyResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 /** Parses a raw request body as JSON and validates it, with a short client-facing error. */

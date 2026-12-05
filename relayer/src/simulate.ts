@@ -8,10 +8,12 @@ export const DEMO_REPOSITORIES = {
   "acme/project-c": 1003,
 } as const;
 
+/** A repository the demo can simulate webhooks for. */
 export type DemoRepository = keyof typeof DEMO_REPOSITORIES;
 
 export type SimulationKind = "release" | "advisory";
 
+/** A webhook ready to sign and send: event name, delivery id and body. */
 export interface SimulatedWebhook {
   eventName: string;
   payload: Record<string, unknown>;
@@ -63,6 +65,7 @@ export function buildAdvisory(repo: DemoRepository, uniqueId: number, publishedA
   };
 }
 
+/** Builds a realistic GitHub release or advisory webhook for a demo repository. */
 export function buildSimulation(kind: SimulationKind, repo: DemoRepository, uniqueId: number): SimulatedWebhook {
   return kind === "release" ? buildCriticalRelease(repo, uniqueId) : buildAdvisory(repo, uniqueId);
 }

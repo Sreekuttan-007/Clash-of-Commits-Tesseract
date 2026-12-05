@@ -12,6 +12,7 @@ interface HookDelivery {
   event: string;
 }
 
+/** Which webhook to reconcile, since when, and with what credentials. */
 export interface ReconcileOptions {
   /** `owner/name` of the repository that owns the webhook. */
   repo: string;
@@ -26,6 +27,7 @@ export interface ReconcileOptions {
   log: Logger;
 }
 
+/** How many deliveries were checked and which were redelivered. */
 export interface ReconcileResult {
   /** Distinct deliveries (by GUID) examined. */
   checked: number;
@@ -93,23 +95,29 @@ async function redeliver(
   return true;
 }
 
+/** One page of the hook's recent deliveries, keeping those at or after `since`. */
+async function listDeliveriesSince(
+  ctx: { base: string; headers: Record<string, string>; fetchFn: typeof fetch },
+  since: Date,
+): Promise<HookDelivery[]> {
+  const listing = await ctx.fetchFn(`${ctx.base}?per_page=${PAGE_SIZE}`, { headers: ctx.headers });
+  if (!listing.ok) throw new Error(`Listing deliveries failed: HTTP ${listing.status}`);
+  return ((await listing.json()) as HookDelivery[]).filter((delivery) => new Date(delivery.delivered_at) >= since);
+}
+
 /**
  * Lists recent deliveries of one repository webhook, finds those whose every attempt failed,
  * and asks GitHub to redeliver them (see the module comment above for why this is safe to repeat).
  */
 export async function reconcileDeliveries(options: ReconcileOptions): Promise<ReconcileResult> {
-  const fetchFn = options.fetchFn ?? fetch;
-  const base = `${options.baseUrl ?? GITHUB_API}/repos/${options.repo}/hooks/${options.hookId}/deliveries`;
-  const headers = githubHeaders(options.token);
-
-  const listing = await fetchFn(`${base}?per_page=${PAGE_SIZE}`, { headers });
-  if (!listing.ok) throw new Error(`Listing deliveries failed: HTTP ${listing.status}`);
-  const deliveries = ((await listing.json()) as HookDelivery[]).filter(
-    (delivery) => new Date(delivery.delivered_at) >= options.since,
-  );
-
-  const byGuid = groupByGuid(deliveries);
-  const ctx = { base, headers, fetchFn, dryRun: options.dryRun ?? false, log: options.log };
+  const ctx = {
+    base: `${options.baseUrl ?? GITHUB_API}/repos/${options.repo}/hooks/${options.hookId}/deliveries`,
+    headers: githubHeaders(options.token),
+    fetchFn: options.fetchFn ?? fetch,
+    dryRun: options.dryRun ?? false,
+    log: options.log,
+  };
+  const byGuid = groupByGuid(await listDeliveriesSince(ctx, options.since));
   const redelivered: string[] = [];
   for (const [guid, { succeeded, failedAttempt }] of byGuid) {
     if (succeeded || !failedAttempt) continue;

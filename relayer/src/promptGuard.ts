@@ -23,6 +23,7 @@ const INJECTION_PATTERNS: readonly RegExp[] = [
 
 export const REMOVED = "[removed]";
 
+/** Strips control characters and caps length, so text is safe to quote to the model. */
 export function sanitizeForPrompt(text: string): string {
   let clean = text.replace(CONTROL, "");
   for (const pattern of INJECTION_PATTERNS) clean = clean.replace(pattern, REMOVED);

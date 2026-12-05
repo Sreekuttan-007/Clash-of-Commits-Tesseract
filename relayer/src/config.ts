@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { getAddress, isAddress, type Address, type Hex } from "viem";
 import { privateKeyToAddress } from "viem/accounts";
 
+/** The relayer's settings, read once from the environment and validated. */
 export interface RelayerConfig {
   rpcUrl: string;
   chainId: number;

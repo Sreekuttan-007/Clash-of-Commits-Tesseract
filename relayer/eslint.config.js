@@ -18,9 +18,13 @@ export default tseslint.config(
     },
     rules: {
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
-      // Keep every function easy to follow: at most 10 independent paths and 3 levels of nesting.
-      complexity: ["error", 10],
+      // Keep every function easy to follow and easy to test: at most 8 independent paths, 3 levels
+      // of nesting, 3 nested callbacks, 4 parameters (group the rest into an object) and 40 lines.
+      complexity: ["error", 8],
       "max-depth": ["error", 3],
+      "max-nested-callbacks": ["error", 3],
+      "max-params": ["error", 4],
+      "max-lines-per-function": ["error", { max: 40, skipBlankLines: true, skipComments: true }],
       // node:test's describe/it return promises the runner itself tracks; awaiting them is not required.
       "@typescript-eslint/no-floating-promises": [
         "error",
@@ -42,6 +46,9 @@ export default tseslint.config(
     rules: {
       "@typescript-eslint/require-await": "off",
       "@typescript-eslint/no-empty-function": "off",
+      // A describe block is a list of cases, not a function to read top to bottom.
+      "max-lines-per-function": "off",
+      "max-nested-callbacks": ["error", 5],
     },
   },
 );

@@ -40,6 +40,7 @@ export interface ObservedEvent {
   occurredAt?: number;
 }
 
+/** What a webhook means: an event to submit, or the reason it is ignored. */
 export type Classification = { type: "event"; event: ObservedEvent } | { type: "ignored"; reason: string };
 
 const RELEASE_DOMAIN = "kascade:release:v1";
@@ -122,7 +123,10 @@ const AdvisorySchema = z.object({ ghsa_id: z.string().min(1), published_at: z.st
 const ignored = (reason: string): Classification => ({ type: "ignored", reason });
 const actionOf = (payload: Json) => (typeof payload.action === "string" ? payload.action : undefined);
 
-function classifyReleaseEvent(payload: Json): Classification {
+type ReleasePayload = z.infer<typeof ReleasePayloadSchema>;
+
+/** The parsed payload of a release that should move money, or why it should not. */
+function actionableRelease(payload: Json): { ok: ReleasePayload } | Classification {
   const action = actionOf(payload);
   // `published` is a new release; `released` is a pre-release promoted to a full release.
   // `created` and `edited` fire for drafts and for tweaks to notes, and must not trigger money.
@@ -131,12 +135,17 @@ function classifyReleaseEvent(payload: Json): Classification {
 
   const parsed = ReleasePayloadSchema.safeParse(payload);
   if (!parsed.success) return ignored("malformed release payload");
-  const { repository, release } = parsed.data;
-
-  if (release.draft === true) return ignored("draft release");
+  if (parsed.data.release.draft === true) return ignored("draft release");
   // A pre-release is announced as `published` and later promoted with `released`; acting on the
   // first would consume the event id and block the real release.
-  if (release.prerelease === true) return ignored("pre-release");
+  if (parsed.data.release.prerelease === true) return ignored("pre-release");
+  return { ok: parsed.data };
+}
+
+function classifyReleaseEvent(payload: Json): Classification {
+  const actionable = actionableRelease(payload);
+  if (!("ok" in actionable)) return actionable;
+  const { repository, release } = actionable.ok;
 
   const notes = `${release.name ?? ""}\n${release.body ?? ""}`;
   return {

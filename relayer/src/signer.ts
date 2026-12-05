@@ -19,6 +19,7 @@ const UPSTREAM_EVENT_TYPES = {
   ],
 } as const;
 
+/** The EIP-712 domain the adapter contract verifies against. */
 export interface SigningDomain {
   chainId: number;
   /** The EventAdapter. Binding the signature to it stops replay on other deployments. */
@@ -49,6 +50,7 @@ export interface EventSigner {
   sign(event: UpstreamEvent): Promise<Hex>;
 }
 
+/** Signs upstream events with the oracle key, as EIP-712 typed data. */
 export function createOracleSigner(privateKey: Hex, domain: SigningDomain): EventSigner {
   const account = privateKeyToAccount(privateKey);
   return {

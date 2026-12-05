@@ -25,6 +25,7 @@ export class SubmitError extends Error {
   }
 }
 
+/** Puts a signed upstream event on-chain. */
 export interface EventSubmitter {
   /** Sends the signed event to the EventAdapter and resolves with the transaction hash. */
   submit(event: UpstreamEvent, signature: Hex): Promise<Hex>;
@@ -36,21 +37,27 @@ export interface EventSubmitter {
  */
 const PERMANENT_REVERTS = new Set(["UnknownRepository", "InvalidEvent", "UnauthorizedSigner"]);
 
-/** Maps a failed transaction to a queue decision, reading the contract's custom error name. */
-export function classifySubmitError(error: unknown): SubmitError {
-  const message = error instanceof Error ? (error.message.split("\n")[0] ?? "submission failed") : "submission failed";
-  if (error instanceof BaseError) {
-    const reverted = error.walk((e) => e instanceof ContractFunctionRevertedError);
-    if (reverted instanceof ContractFunctionRevertedError) {
-      const name = reverted.data?.errorName ?? reverted.reason ?? "reverted";
-      if (name === "EventAlreadyProcessed") return new SubmitError("event already processed on-chain", "duplicate");
-      if (PERMANENT_REVERTS.has(name)) return new SubmitError(`contract rejected the event: ${name}`, "permanent");
-      return new SubmitError(`contract reverted: ${name}`, "transient");
-    }
-  }
-  return new SubmitError(message, "transient");
+/** The contract's custom error name when the failure was a revert, else undefined. */
+function revertName(error: unknown): string | undefined {
+  if (!(error instanceof BaseError)) return undefined;
+  const reverted = error.walk((e) => e instanceof ContractFunctionRevertedError);
+  if (!(reverted instanceof ContractFunctionRevertedError)) return undefined;
+  return reverted.data?.errorName ?? reverted.reason ?? "reverted";
 }
 
+/** Maps a failed transaction to a queue decision, reading the contract's custom error name. */
+export function classifySubmitError(error: unknown): SubmitError {
+  const name = revertName(error);
+  if (name === undefined) {
+    const message = error instanceof Error ? error.message.split("\n")[0] : undefined;
+    return new SubmitError(message ?? "submission failed", "transient");
+  }
+  if (name === "EventAlreadyProcessed") return new SubmitError("event already processed on-chain", "duplicate");
+  if (PERMANENT_REVERTS.has(name)) return new SubmitError(`contract rejected the event: ${name}`, "permanent");
+  return new SubmitError(`contract reverted: ${name}`, "transient");
+}
+
+/** Where and how to submit: RPC, chain id, the adapter contract and the gas-paying key. */
 export interface ChainOptions {
   rpcUrl: string;
   chainId: number;

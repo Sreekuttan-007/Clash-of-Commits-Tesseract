@@ -5,6 +5,7 @@ import type { Logger } from "./logger.js";
 import type { EventSigner } from "./signer.js";
 import type { Delivery, DeliveryStore } from "./store.js";
 
+/** What the worker needs: the queue, the signer, the submitter and its retry policy. */
 export interface WorkerOptions {
   store: DeliveryStore;
   resolver: TagResolver;

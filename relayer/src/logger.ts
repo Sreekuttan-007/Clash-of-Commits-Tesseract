@@ -1,3 +1,4 @@
+/** Structured fields attached to a log line. */
 export type LogFields = Record<string, unknown>;
 
 export interface Logger {

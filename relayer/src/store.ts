@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 
+/** Where a delivery is in the queue. */
 export type DeliveryStatus = "pending" | "processing" | "done" | "ignored" | "failed";
 
 export interface Delivery {
@@ -107,15 +108,15 @@ export class DeliveryStore {
   }
 
   markDone(id: number, txHash: string | null, detail: string | null, now: number): void {
-    this.finish(id, "done", detail, txHash, now);
+    this.finish(id, now, { status: "done", detail, txHash });
   }
 
   markIgnored(id: number, reason: string, now: number): void {
-    this.finish(id, "ignored", reason, null, now);
+    this.finish(id, now, { status: "ignored", detail: reason, txHash: null });
   }
 
   markFailed(id: number, error: string, now: number): void {
-    this.finish(id, "failed", error, null, now);
+    this.finish(id, now, { status: "failed", detail: error, txHash: null });
   }
 
   /** Puts a delivery back in the queue to be tried again at `nextAttemptAt`. */
@@ -162,9 +163,13 @@ export class DeliveryStore {
     this.db.close();
   }
 
-  private finish(id: number, status: DeliveryStatus, detail: string | null, txHash: string | null, now: number): void {
+  private finish(
+    id: number,
+    now: number,
+    outcome: { status: DeliveryStatus; detail: string | null; txHash: string | null },
+  ): void {
     this.db
       .prepare(`UPDATE deliveries SET status = ?, detail = ?, tx_hash = ?, updated_at = ? WHERE id = ?`)
-      .run(status, detail, txHash, now, id);
+      .run(outcome.status, outcome.detail, outcome.txHash, now, id);
   }
 }

@@ -4,6 +4,7 @@ export interface RateLimiter {
   take(key: string): boolean;
 }
 
+/** A fixed-window limiter: `capacity` takes per key per window. */
 export function createRateLimiter({
   capacity,
   windowMs,

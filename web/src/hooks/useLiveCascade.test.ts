@@ -6,16 +6,39 @@ import { SETTLE_MS, useLiveCascade } from "./useLiveCascade";
 
 const ZERO = "0x0000000000000000000000000000000000000000" as const;
 const eco: Ecosystem = {
-  projects: [{ id: "0xaa", name: "lib-a", repoId: 1n, maintainers: [] }, { id: "0xbb", name: "b", repoId: 2n, maintainers: [] }],
+  projects: [
+    { id: "0xaa", name: "lib-a", repoId: 1n, maintainers: [] },
+    { id: "0xbb", name: "b", repoId: 2n, maintainers: [] },
+  ],
   dependencies: [{ downstream: "0xbb", upstream: "0xaa" }],
   commitments: [0, 1].map((id) => ({
-    id, projectId: "0xbb" as const, funder: ZERO, trigger: id === 0 ? TriggerKind.UpstreamEvent : TriggerKind.CommitmentExecuted,
-    source: "0xaa" as const, parentId: id === 0 ? null : 0, action: ActionKind.Bounty, status: Status.Open, amount: 1n, escrow: 1n,
-    beneficiary: ZERO, payee: "0xaa" as const, expiry: 0, createdAt: 0, eventKind: 0, minSeverity: 0,
+    id,
+    projectId: "0xbb" as const,
+    funder: ZERO,
+    trigger: id === 0 ? TriggerKind.UpstreamEvent : TriggerKind.CommitmentExecuted,
+    source: "0xaa" as const,
+    parentId: id === 0 ? null : 0,
+    action: ActionKind.Bounty,
+    status: Status.Open,
+    amount: 1n,
+    escrow: 1n,
+    beneficiary: ZERO,
+    payee: "0xaa" as const,
+    expiry: 0,
+    createdAt: 0,
+    eventKind: 0,
+    minSeverity: 0,
   })),
 };
 const entry = (name: string, id: number, logIndex: number): ActivityEntry => ({
-  id: `0x1-${logIndex}`, name, args: { id: BigInt(id), depth: id, amount: 1n }, txHash: "0x1", blockNumber: 1n, logIndex, timestamp: 0, seenAt: Date.now(),
+  id: `0x1-${logIndex}`,
+  name,
+  args: { id: BigInt(id), depth: id, amount: 1n },
+  txHash: "0x1",
+  blockNumber: 1n,
+  logIndex,
+  timestamp: 0,
+  seenAt: Date.now(),
 });
 
 beforeEach(() => vi.useFakeTimers());
@@ -40,7 +63,9 @@ describe("useLiveCascade", () => {
 
   it("plays again in full when late events of the same transaction arrive", () => {
     const play = vi.fn();
-    const { rerender } = renderHook(({ e }) => useLiveCascade(e, eco, play), { initialProps: { e: [entry("CommitmentTriggered", 0, 1)] } });
+    const { rerender } = renderHook(({ e }) => useLiveCascade(e, eco, play), {
+      initialProps: { e: [entry("CommitmentTriggered", 0, 1)] },
+    });
     act(() => {
       vi.advanceTimersByTime(SETTLE_MS);
     });

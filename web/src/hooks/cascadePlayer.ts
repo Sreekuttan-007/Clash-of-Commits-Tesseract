@@ -33,7 +33,11 @@ export function scheduleCascade(cascade: Cascade): Schedule {
   });
   const levels = level + 1;
   const gap = Math.min(LEVEL_GAP_MS, (MAX_PLAYBACK_MS - TAIL_MS) / Math.max(levels, 1));
-  return { startMs: levelOf.map((l) => Math.round(l * gap)), durationMs: Math.round((levels - 1) * gap + TAIL_MS), levels };
+  return {
+    startMs: levelOf.map((l) => Math.round(l * gap)),
+    durationMs: Math.round((levels - 1) * gap + TAIL_MS),
+    levels,
+  };
 }
 
 export interface PlayerState {

@@ -14,9 +14,22 @@ const eco: Ecosystem = {
   dependencies: [{ downstream: B, upstream: A }],
   commitments: [
     {
-      id: 7, projectId: B, funder: ZERO, trigger: TriggerKind.UpstreamEvent, source: A, parentId: null,
-      action: ActionKind.Bounty, status: Status.Open, amount: 10n ** 18n, escrow: 10n ** 18n,
-      beneficiary: ZERO, payee: A, expiry: 0, createdAt: 0, eventKind: 0, minSeverity: 2,
+      id: 7,
+      projectId: B,
+      funder: ZERO,
+      trigger: TriggerKind.UpstreamEvent,
+      source: A,
+      parentId: null,
+      action: ActionKind.Bounty,
+      status: Status.Open,
+      amount: 10n ** 18n,
+      escrow: 10n ** 18n,
+      beneficiary: ZERO,
+      payee: A,
+      expiry: 0,
+      createdAt: 0,
+      eventKind: 0,
+      minSeverity: 2,
     },
   ],
 };
@@ -50,12 +63,18 @@ describe("fetchExplanation", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("returns the helper's text", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ text: "Hi" }))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ text: "Hi" }))),
+    );
     expect(await fetchExplanation("http://r", "facts")).toBe("Hi");
   });
 
   it("falls back to undefined when the helper is off", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 503 })),
+    );
     expect(await fetchExplanation("http://r", "facts")).toBeUndefined();
   });
 });

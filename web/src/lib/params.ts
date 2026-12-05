@@ -1,12 +1,5 @@
 import { encodeAbiParameters, getAddress, parseEther, type Address, type Hex } from "viem";
-import {
-  ActionKind,
-  type EventKind,
-  type Project,
-  type Severity,
-  TriggerKind,
-  ZERO_ADDRESS,
-} from "./domain";
+import { ActionKind, EventKind, type Project, type Severity, TriggerKind, ZERO_ADDRESS, ZERO_BYTES32 } from "./domain";
 
 /** Mirrors `CreateParams` in contracts/src/Types.sol. */
 export interface CreateParams {
@@ -40,16 +33,95 @@ export interface BuilderForm {
 
 type BuildResult = { ok: true; params: CreateParams; value: bigint } | { ok: false; problem: string };
 
-const ZERO_BYTES32: Hex = `0x${"00".repeat(32)}`;
+/** A validation failure: the message is shown to the person filling in the form. */
+interface Problem {
+  ok: false;
+  problem: string;
+}
+const problem = (text: string): Problem => ({ ok: false, problem: text });
+const isProblem = (value: unknown): value is Problem =>
+  typeof value === "object" && value !== null && (value as { ok?: unknown }).ok === false;
 
+/** A commitment stays valid until the very end of its expiry day, in UTC. */
+const END_OF_DAY_UTC = "T23:59:59Z";
+/** A bytes32 is 64 hex characters. */
+const BYTES32_HEX_LENGTH = 64;
+const AMOUNT_PATTERN = /^\d*\.?\d+$|^\d+\.$/;
+
+/** A positive ETH amount in wei, or undefined when the text is not one. */
 function parseAmount(text: string): bigint | undefined {
-  if (!/^\d*\.?\d+$|^\d+\.$/.test(text.trim())) return undefined;
+  if (!AMOUNT_PATTERN.test(text.trim())) return undefined;
   try {
     const wei = parseEther(text.trim());
     return wei > 0n ? wei : undefined;
   } catch {
     return undefined;
   }
+}
+
+function expiryOf(form: BuilderForm, nowSeconds: number): number | Problem {
+  const expiry = Math.floor(new Date(`${form.expiryDate}${END_OF_DAY_UTC}`).getTime() / 1000);
+  return Number.isFinite(expiry) && expiry > nowSeconds ? expiry : problem("Pick an expiry date in the future.");
+}
+
+/** A patch bounty only makes sense as the answer to an upstream security advisory. */
+function patchTriggerProblem(form: BuilderForm): Problem | undefined {
+  const advisoryTriggered = form.trigger === TriggerKind.UpstreamEvent && form.eventKind === EventKind.Advisory;
+  return form.action === ActionKind.PatchBounty && !advisoryTriggered
+    ? problem("A patch bounty must be triggered by an upstream security advisory.")
+    : undefined;
+}
+
+/**
+ * The escrow (`value`) and, for a patch bounty, the reward target. A patch bounty may start with
+ * no escrow of its own (it is filled by paused grants), but never with more than its reward.
+ */
+function amountsOf(form: BuilderForm): { reward: bigint; value: bigint } | Problem {
+  const isPatch = form.action === ActionKind.PatchBounty;
+  const reward = isPatch ? parseAmount(form.reward) : 0n;
+  const ownFunding = form.amount.trim();
+  const value = isPatch && (ownFunding === "" || Number(ownFunding) === 0) ? 0n : parseAmount(form.amount);
+  if (reward === undefined) return problem("Enter a patch reward greater than zero.");
+  if (value === undefined) return problem("Enter an escrow amount greater than zero (in ETH).");
+  if (isPatch && value > reward) return problem("The escrow cannot exceed the patch reward.");
+  return { reward, value };
+}
+
+/** Who a grant pays: the funded project and its first maintainer. Other actions pay no one up front. */
+function recipientOf(form: BuilderForm, projects: readonly Project[]): { payee: Hex; beneficiary: Address } | Problem {
+  if (form.action !== ActionKind.Grant) return { payee: ZERO_BYTES32, beneficiary: ZERO_ADDRESS };
+  const payeeProject = projects.find((p) => p.id === form.payeeId);
+  const maintainer = payeeProject?.maintainers[0];
+  if (!payeeProject || !maintainer) return problem("Choose the project this grant funds.");
+  return { payee: payeeProject.id, beneficiary: getAddress(maintainer) };
+}
+
+type TriggerFields = Pick<CreateParams, "trigger" | "source" | "condition" | "config">;
+
+/** What fires the commitment: another commitment's payout, or a verified upstream event. */
+function triggerOf(
+  form: BuilderForm,
+  projects: readonly Project[],
+  conditionAddress: Address,
+): TriggerFields | Problem {
+  if (form.trigger === TriggerKind.CommitmentExecuted) {
+    if (form.parentId === "") return problem("Choose the commitment to follow.");
+    const parent = BigInt(form.parentId);
+    return {
+      trigger: TriggerKind.CommitmentExecuted,
+      source: `0x${parent.toString(16).padStart(BYTES32_HEX_LENGTH, "0")}`,
+      condition: ZERO_ADDRESS,
+      config: "0x",
+    };
+  }
+  const upstream = projects.find((p) => p.id === form.upstreamId);
+  if (!upstream) return problem("Choose the upstream project to watch.");
+  return {
+    trigger: TriggerKind.UpstreamEvent,
+    source: upstream.id,
+    condition: conditionAddress,
+    config: encodeAbiParameters([{ type: "uint8" }, { type: "uint8" }], [form.eventKind, form.minSeverity]),
+  };
 }
 
 /**
@@ -64,61 +136,30 @@ export function buildCreateParams(
   nowSeconds = Math.floor(Date.now() / 1000),
 ): BuildResult {
   const owner = projects.find((p) => p.id === form.ownerId);
-  if (!owner) return { ok: false, problem: "Choose the project that makes this commitment." };
+  if (!owner) return problem("Choose the project that makes this commitment.");
 
-  const expiry = Math.floor(new Date(`${form.expiryDate}T23:59:59Z`).getTime() / 1000);
-  if (!Number.isFinite(expiry) || expiry <= nowSeconds) return { ok: false, problem: "Pick an expiry date in the future." };
+  const expiry = expiryOf(form, nowSeconds);
+  if (isProblem(expiry)) return expiry;
+  const patchProblem = patchTriggerProblem(form);
+  if (patchProblem) return patchProblem;
+  const amounts = amountsOf(form);
+  if (isProblem(amounts)) return amounts;
+  const recipient = recipientOf(form, projects);
+  if (isProblem(recipient)) return recipient;
+  const trigger = triggerOf(form, projects, conditionAddress);
+  if (isProblem(trigger)) return trigger;
 
-  const isPatch = form.action === ActionKind.PatchBounty;
-  if (isPatch && (form.trigger !== TriggerKind.UpstreamEvent || form.eventKind !== 1)) {
-    return { ok: false, problem: "A patch bounty must be triggered by an upstream security advisory." };
-  }
-
-  const reward = isPatch ? parseAmount(form.reward) : 0n;
-  const ownFunding = form.amount.trim();
-  const value = isPatch && (ownFunding === "" || Number(ownFunding) === 0) ? 0n : parseAmount(form.amount);
-  if (reward === undefined) return { ok: false, problem: "Enter a patch reward greater than zero." };
-  if (value === undefined) return { ok: false, problem: "Enter an escrow amount greater than zero (in ETH)." };
-  if (isPatch && value > (reward ?? 0n)) return { ok: false, problem: "The escrow cannot exceed the patch reward." };
-
-  let payee = ZERO_BYTES32;
-  let beneficiary: Address = ZERO_ADDRESS;
-  if (form.action === ActionKind.Grant) {
-    const payeeProject = projects.find((p) => p.id === form.payeeId);
-    if (!payeeProject?.maintainers[0]) return { ok: false, problem: "Choose the project this grant funds." };
-    payee = payeeProject.id;
-    beneficiary = getAddress(payeeProject.maintainers[0]);
-  }
-
-  const common = { projectId: owner.id, action: form.action, payee, beneficiary, hook: ZERO_ADDRESS, expiry, reward: reward ?? 0n };
-
-  if (form.trigger === TriggerKind.CommitmentExecuted) {
-    if (form.parentId === "") return { ok: false, problem: "Choose the commitment to follow." };
-    const parent = BigInt(form.parentId);
-    return {
-      ok: true,
-      value,
-      params: {
-        ...common,
-        trigger: TriggerKind.CommitmentExecuted,
-        source: `0x${parent.toString(16).padStart(64, "0")}`,
-        condition: ZERO_ADDRESS,
-        config: "0x",
-      },
-    };
-  }
-
-  const upstream = projects.find((p) => p.id === form.upstreamId);
-  if (!upstream) return { ok: false, problem: "Choose the upstream project to watch." };
   return {
     ok: true,
-    value,
+    value: amounts.value,
     params: {
-      ...common,
-      trigger: TriggerKind.UpstreamEvent,
-      source: upstream.id,
-      condition: conditionAddress,
-      config: encodeAbiParameters([{ type: "uint8" }, { type: "uint8" }], [form.eventKind, form.minSeverity]),
+      projectId: owner.id,
+      action: form.action,
+      hook: ZERO_ADDRESS,
+      expiry,
+      reward: amounts.reward,
+      ...recipient,
+      ...trigger,
     },
   };
 }

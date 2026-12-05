@@ -18,13 +18,13 @@ export function useViewer(ecosystem: Ecosystem | undefined) {
       address,
       maintainedProjects: projects.filter(maintains),
       /** The project whose maintainers approve this commitment's fix (the upstream for a patch bounty). */
-      approverOf: (c: Commitment): Project | undefined => byId.get(c.action === ActionKind.PatchBounty ? c.source : c.projectId),
-      canApprove: (c: Commitment): boolean => maintains(byId.get(c.action === ActionKind.PatchBounty ? c.source : c.projectId)),
+      approverOf: (c: Commitment): Project | undefined =>
+        byId.get(c.action === ActionKind.PatchBounty ? c.source : c.projectId),
+      canApprove: (c: Commitment): boolean =>
+        maintains(byId.get(c.action === ActionKind.PatchBounty ? c.source : c.projectId)),
       canApproveSubscription: (c: Commitment): boolean => {
         const gate =
-          c.parentId === null
-            ? byId.get(c.source)
-            : byId.get(ecosystem?.commitments[c.parentId]?.projectId as never);
+          c.parentId === null ? byId.get(c.source) : byId.get(ecosystem?.commitments[c.parentId]?.projectId as never);
         return maintains(gate);
       },
       isFunder: (c: Commitment): boolean => same(c.funder, address),

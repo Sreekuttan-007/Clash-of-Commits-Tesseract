@@ -3,10 +3,26 @@ import { loadDeployment } from "./deployment";
 
 const A = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
 const valid = {
-  chainId: 31337, deployBlock: 0, rpcUrl: "http://127.0.0.1:8545", relayerUrl: "http://localhost:8787", demoMode: true, accounts: [],
-  registry: A, vault: A, trampoline: A, adapter: A, engine: A, releaseSeverityCondition: A, maintainerApprovalCondition: A, blastRadius: A,
+  chainId: 31337,
+  deployBlock: 0,
+  rpcUrl: "http://127.0.0.1:8545",
+  relayerUrl: "http://localhost:8787",
+  demoMode: true,
+  accounts: [],
+  registry: A,
+  vault: A,
+  trampoline: A,
+  adapter: A,
+  engine: A,
+  releaseSeverityCondition: A,
+  maintainerApprovalCondition: A,
+  blastRadius: A,
 };
-const serve = (status: number, body: unknown) => vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status }))));
+const serve = (status: number, body: unknown) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status }))),
+  );
 
 afterEach(() => vi.unstubAllGlobals());
 

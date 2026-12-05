@@ -16,7 +16,12 @@ const cascade: Cascade = {
     { commitmentId: 1, parentId: 0, depth: 1, kind: "paid", amountWei: 5n * 10n ** 17n, projectId: PROJECT_C },
   ],
 };
-const playback = (c: Cascade = cascade): PlayerState => ({ key: 1, cascade: c, schedule: scheduleCascade(c), startedAt: 0 });
+const playback = (c: Cascade = cascade): PlayerState => ({
+  key: 1,
+  cascade: c,
+  schedule: scheduleCascade(c),
+  startedAt: 0,
+});
 
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => vi.useRealTimers());
@@ -42,7 +47,14 @@ describe("CascadeOverlay", () => {
   });
 
   it("says 'ships' for a live cascade and has no dry-run badge", () => {
-    render(<CascadeOverlay playback={playback({ ...cascade, mode: "live" })} ecosystem={ecosystem} onReplay={vi.fn()} onDismiss={vi.fn()} />);
+    render(
+      <CascadeOverlay
+        playback={playback({ ...cascade, mode: "live" })}
+        ecosystem={ecosystem}
+        onReplay={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
     expect(screen.getByRole("status")).toHaveTextContent("lib-a ships a breaking change");
     expect(screen.queryByText(/Dry run/)).toBeNull();
   });
@@ -60,7 +72,9 @@ describe("CascadeOverlay", () => {
 
   it("has no WCAG violations", async () => {
     vi.useRealTimers();
-    const { container } = render(<CascadeOverlay playback={playback()} ecosystem={ecosystem} onReplay={vi.fn()} onDismiss={vi.fn()} />);
+    const { container } = render(
+      <CascadeOverlay playback={playback()} ecosystem={ecosystem} onReplay={vi.fn()} onDismiss={vi.fn()} />,
+    );
     const results = await axe.run(container, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
       rules: { "color-contrast": { enabled: false } },

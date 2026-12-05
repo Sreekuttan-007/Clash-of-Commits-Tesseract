@@ -1,4 +1,14 @@
-import { Background, Controls, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, type Edge, type Node, type NodeChange } from "@xyflow/react";
+import {
+  Background,
+  Controls,
+  ReactFlow,
+  ReactFlowProvider,
+  applyNodeChanges,
+  useReactFlow,
+  type Edge,
+  type Node,
+  type NodeChange,
+} from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MousePointerClick } from "lucide-react";
 import type { PlayerState } from "@/hooks/cascadePlayer";
@@ -73,7 +83,10 @@ export function EcosystemGraph({
       return nodes.map((n) => ({ ...n, measured: measured.get(n.id) }));
     });
   }, [nodes]);
-  const onNodesChange = useCallback((changes: NodeChange[]) => setSizedNodes((current) => applyNodeChanges(changes, current)), []);
+  const onNodesChange = useCallback(
+    (changes: NodeChange[]) => setSizedNodes((current) => applyNodeChanges(changes, current)),
+    [],
+  );
 
   // The bubble follows the selection; closing it hides it until another node is clicked.
   const [dismissed, setDismissed] = useState<string | undefined>();
@@ -85,7 +98,9 @@ export function EcosystemGraph({
     <section className="panel overflow-hidden" aria-labelledby="graph-title">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-5 py-3.5">
         <div>
-          <h2 id="graph-title" className="text-base font-semibold">Dependency graph</h2>
+          <h2 id="graph-title" className="text-base font-semibold">
+            Dependency graph
+          </h2>
           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
             <MousePointerClick className="h-3.5 w-3.5" aria-hidden />
             Click a project or commitment for a quick explanation
@@ -93,15 +108,21 @@ export function EcosystemGraph({
         </div>
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" aria-label="Legend">
           <li className="flex items-center gap-1.5">
-            <svg width="22" height="6" aria-hidden><line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-edge)" strokeWidth="1.5" strokeDasharray="2 4" /></svg>
+            <svg width="22" height="6" aria-hidden>
+              <line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-edge)" strokeWidth="1.5" strokeDasharray="2 4" />
+            </svg>
             Depends on
           </li>
           <li className="flex items-center gap-1.5">
-            <svg width="22" height="6" aria-hidden><line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-amber)" strokeWidth="2" /></svg>
+            <svg width="22" height="6" aria-hidden>
+              <line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-amber)" strokeWidth="2" />
+            </svg>
             Upstream trigger
           </li>
           <li className="flex items-center gap-1.5">
-            <svg width="22" height="6" aria-hidden><line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-cyan)" strokeWidth="2" /></svg>
+            <svg width="22" height="6" aria-hidden>
+              <line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-cyan)" strokeWidth="2" />
+            </svg>
             Cascade
           </li>
           <li className="flex items-center gap-1.5">
@@ -110,32 +131,43 @@ export function EcosystemGraph({
           </li>
         </ul>
       </header>
-      <div className="graph-canvas relative h-[600px] w-full" role="group" aria-label="Ecosystem graph. A table version follows below.">
+      <div
+        className="graph-canvas relative h-[600px] w-full"
+        role="group"
+        aria-label="Ecosystem graph. A table version follows below."
+      >
         <div
           className="h-full w-full transition-transform duration-700 ease-out [transform-origin:50%_35%]"
           style={{ transform: tilted ? "perspective(1400px) rotateX(18deg) scale(0.93)" : "none" }}
         >
-        <ReactFlowProvider>
-          <ReactFlow
-            nodes={sizedNodes}
-            onNodesChange={onNodesChange}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            fitView
-            fitViewOptions={{ padding: 0.08 }}
-            minZoom={0.3}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            elementsSelectable={false}
-          >
-            <Background gap={24} size={1.2} color="var(--color-line)" />
-            <Controls showInteractive={false} position="bottom-right" />
-            {playback && !reduced && <CameraFollow playback={playback} />}
-          </ReactFlow>
-        </ReactFlowProvider>
+          <ReactFlowProvider>
+            <ReactFlow
+              nodes={sizedNodes}
+              onNodesChange={onNodesChange}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              fitView
+              fitViewOptions={{ padding: 0.08 }}
+              minZoom={0.3}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              elementsSelectable={false}
+            >
+              <Background gap={24} size={1.2} color="var(--color-line)" />
+              <Controls showInteractive={false} position="bottom-right" />
+              {playback && !reduced && <CameraFollow playback={playback} />}
+            </ReactFlow>
+          </ReactFlowProvider>
         </div>
-        {playback && <CascadeOverlay playback={playback} ecosystem={ecosystem} onReplay={() => onReplay?.()} onDismiss={() => onDismissCascade?.()} />}
+        {playback && (
+          <CascadeOverlay
+            playback={playback}
+            ecosystem={ecosystem}
+            onReplay={() => onReplay?.()}
+            onDismiss={() => onDismissCascade?.()}
+          />
+        )}
         {selection.node && dismissed !== selection.node && (
           <NodeExplainer ecosystem={ecosystem} nodeId={selection.node} onClose={() => setDismissed(selection.node)} />
         )}
@@ -158,8 +190,12 @@ function CameraFollow({ playback }: { playback: PlayerState }) {
       setTimeout(() => {
         const boxes = [...ids].map((id) => flow.getInternalNode(id)).filter((n) => n !== undefined);
         if (boxes.length === 0) return;
-        const cx = boxes.reduce((sum, n) => sum + n.internals.positionAbsolute.x + (n.measured.width ?? 0) / 2, 0) / boxes.length;
-        const cy = boxes.reduce((sum, n) => sum + n.internals.positionAbsolute.y + (n.measured.height ?? 0) / 2, 0) / boxes.length;
+        const cx =
+          boxes.reduce((sum, n) => sum + n.internals.positionAbsolute.x + (n.measured.width ?? 0) / 2, 0) /
+          boxes.length;
+        const cy =
+          boxes.reduce((sum, n) => sum + n.internals.positionAbsolute.y + (n.measured.height ?? 0) / 2, 0) /
+          boxes.length;
         // Pan only: the zoom stays where it is, so nothing important leaves the frame.
         void flow.setCenter(cx, cy, { zoom: flow.getZoom(), duration: 600 });
       }, at + 200),

@@ -80,6 +80,8 @@ export interface Ecosystem {
 export const projectIdOf = (fullName: string): Hex => keccak256(toBytes(fullName));
 
 export const ZERO_ADDRESS: Address = "0x0000000000000000000000000000000000000000";
+/** An empty bytes32 field, e.g. a commitment with no payee project. */
+export const ZERO_BYTES32 = `0x${"00".repeat(32)}` as const;
 
 /** True while a commitment can still move money. */
 export const isLive = (status: Status): boolean =>

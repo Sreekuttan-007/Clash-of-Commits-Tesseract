@@ -16,12 +16,18 @@ function caption(step: CascadeStep, eco: Ecosystem): string {
   const what = c ? ACTION_LABEL[c.action] : "commitment";
   const eth = formatEth(step.amountWei);
   switch (step.kind) {
-    case "opened": return `${owner}'s ${eth} ETH ${what} opens for claims`;
-    case "paid": return `${owner} #${step.commitmentId} pays ${eth} ETH`;
-    case "paused": return `${owner} #${step.commitmentId} pauses and lends ${eth} ETH to the patch bounty`;
-    case "resumed": return `${owner} #${step.commitmentId} resumes with ${eth} ETH`;
-    case "drained": return `${owner} #${step.commitmentId} is fully lent to the patch bounty`;
-    case "skipped": return `${owner} #${step.commitmentId} is skipped: its condition is not met`;
+    case "opened":
+      return `${owner}'s ${eth} ETH ${what} opens for claims`;
+    case "paid":
+      return `${owner} #${step.commitmentId} pays ${eth} ETH`;
+    case "paused":
+      return `${owner} #${step.commitmentId} pauses and lends ${eth} ETH to the patch bounty`;
+    case "resumed":
+      return `${owner} #${step.commitmentId} resumes with ${eth} ETH`;
+    case "drained":
+      return `${owner} #${step.commitmentId} is fully lent to the patch bounty`;
+    case "skipped":
+      return `${owner} #${step.commitmentId} is skipped: its condition is not met`;
   }
 }
 
@@ -41,8 +47,16 @@ export function CascadeOverlay({
   const source = shortName(ecosystem.projects.find((p) => p.id === cascade.sourceProjectId)?.name ?? "upstream");
   const lines = useMemo(
     () => [
-      { at: 0, text: `${source} ${cascade.mode === "preview" ? "would ship" : "ships"} a breaking change`, color: "var(--color-amber)" },
-      ...cascade.steps.map((s, i) => ({ at: schedule.startMs[i]! + ARRIVAL_MS, text: caption(s, ecosystem), color: CASCADE_COLOR[s.kind] })),
+      {
+        at: 0,
+        text: `${source} ${cascade.mode === "preview" ? "would ship" : "ships"} a breaking change`,
+        color: "var(--color-amber)",
+      },
+      ...cascade.steps.map((s, i) => ({
+        at: schedule.startMs[i]! + ARRIVAL_MS,
+        text: caption(s, ecosystem),
+        color: CASCADE_COLOR[s.kind],
+      })),
     ],
     [cascade, schedule, ecosystem, source],
   );
@@ -102,10 +116,22 @@ export function CascadeOverlay({
           </p>
         </div>
         <div className="ml-2 flex flex-col gap-1">
-          <button type="button" onClick={onReplay} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Replay cascade" title="Replay">
+          <button
+            type="button"
+            onClick={onReplay}
+            className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg"
+            aria-label="Replay cascade"
+            title="Replay"
+          >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
           </button>
-          <button type="button" onClick={onDismiss} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Close cascade view" title="Close">
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg"
+            aria-label="Close cascade view"
+            title="Close"
+          >
             <X className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
@@ -113,7 +139,11 @@ export function CascadeOverlay({
 
       {/* Narration, newest line last. Read out to screen readers as it appears. */}
       <div className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex justify-center">
-        <div className="w-full max-w-lg rounded-xl border border-line bg-surface/90 px-3.5 py-2 shadow-lg backdrop-blur" role="status" aria-live="polite">
+        <div
+          className="w-full max-w-lg rounded-xl border border-line bg-surface/90 px-3.5 py-2 shadow-lg backdrop-blur"
+          role="status"
+          aria-live="polite"
+        >
           {cascade.mode === "preview" && (
             <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-violet/12 px-2 py-0.5 text-[10px] font-semibold text-violet">
               <FlaskConical className="h-3 w-3" aria-hidden />

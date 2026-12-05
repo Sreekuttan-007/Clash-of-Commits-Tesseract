@@ -3,7 +3,16 @@ import { describe, expect, it } from "vitest";
 import { scheduleCascade, type PlayerState } from "@/hooks/cascadePlayer";
 import { LIB_A, PROJECT_B, PROJECT_C, ecosystem } from "@/test-fixtures";
 import type { Cascade } from "./cascade";
-import { CASCADE_STROKE, SIGNAL_COLOR, SIGNAL_HOP_MS, SIGNAL_TRAVEL_MS, decorateGraph, decorateSignal, nodeEffects, signalRipple } from "./cascadeGraph";
+import {
+  CASCADE_STROKE,
+  SIGNAL_COLOR,
+  SIGNAL_HOP_MS,
+  SIGNAL_TRAVEL_MS,
+  decorateGraph,
+  decorateSignal,
+  nodeEffects,
+  signalRipple,
+} from "./cascadeGraph";
 
 const cascade: Cascade = {
   sourceProjectId: LIB_A,
@@ -64,9 +73,17 @@ describe("decorateSignal", () => {
     const ripple = signalRipple(g.edges, "c:1", 3);
     const { nodes, edges } = decorateSignal(g, ripple);
     expect(nodes.find((n) => n.id === "c:1")!.data.signal).toEqual({ key: 3, origin: true, delayMs: 0 });
-    expect(nodes.find((n) => n.id === "c:0")!.data.signal).toEqual({ key: 3, origin: false, delayMs: SIGNAL_TRAVEL_MS });
-    expect(nodes.find((n) => n.id === `p:${LIB_A}`)!.data.signal).toMatchObject({ delayMs: SIGNAL_HOP_MS + SIGNAL_TRAVEL_MS });
-    const up = edges.find((e) => e.id === "fire:1")!.data as { particles: { reverse: boolean; color: string; fadeOut: boolean } };
+    expect(nodes.find((n) => n.id === "c:0")!.data.signal).toEqual({
+      key: 3,
+      origin: false,
+      delayMs: SIGNAL_TRAVEL_MS,
+    });
+    expect(nodes.find((n) => n.id === `p:${LIB_A}`)!.data.signal).toMatchObject({
+      delayMs: SIGNAL_HOP_MS + SIGNAL_TRAVEL_MS,
+    });
+    const up = edges.find((e) => e.id === "fire:1")!.data as {
+      particles: { reverse: boolean; color: string; fadeOut: boolean };
+    };
     expect(up.particles).toMatchObject({ reverse: true, color: SIGNAL_COLOR, fadeOut: true });
   });
 

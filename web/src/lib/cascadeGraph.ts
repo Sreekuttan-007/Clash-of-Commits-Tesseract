@@ -1,48 +1,81 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { PlayerState } from "@/hooks/cascadePlayer";
-import type { CascadeKind } from "./cascade";
-import type { Ecosystem } from "./domain";
+import type { CascadeKind, CascadeStep } from "./cascade";
+import type { Commitment, Ecosystem } from "./domain";
 import type { NodeCascade } from "./graph";
 
+/** Coral: escrow lent away by the circuit breaker. Same in both themes. */
+const CORAL = "#e8806d";
+
+/** Colour of each cascade outcome, shared by edge particles and node effects. */
 export const CASCADE_STROKE: Record<CascadeKind, string> = {
   opened: "var(--color-amber)",
   paid: "var(--color-ok)",
-  paused: "#e8806d",
-  drained: "#e8806d",
+  paused: CORAL,
+  drained: CORAL,
   resumed: "var(--color-cyan)",
   skipped: "var(--color-muted)",
 };
 
+const WEI_PER_ETH = 1e18;
+const MIN_PARTICLES = 2;
+const MAX_PARTICLES = 8;
+const MIN_WIDTH_PX = 2;
+const MAX_WIDTH_PX = 5;
+/** Amount at which particles reach their maximum (10 ETH); below it they grow on a log scale. */
+const FULL_SCALE_ETH = 10;
+const LOG_STEPS_PER_ETH = 100;
+
 /** More ETH, more and thicker particles: 2 to 8 particles, 2 to 5 px, on a log scale. */
 export function particleSize(amountWei: bigint): { count: number; width: number } {
-  const eth = Number(amountWei) / 1e18;
-  const scale = Math.log10(eth * 100 + 1) / Math.log10(1_001); // 0 at 0 ETH, 1 at 10 ETH
-  return { count: Math.round(2 + 6 * Math.min(1, scale)), width: Math.round((2 + 3 * Math.min(1, scale)) * 10) / 10 };
+  const eth = Number(amountWei) / WEI_PER_ETH;
+  const scale = Math.min(
+    1,
+    Math.log10(eth * LOG_STEPS_PER_ETH + 1) / Math.log10(FULL_SCALE_ETH * LOG_STEPS_PER_ETH + 1),
+  );
+  return {
+    count: Math.round(MIN_PARTICLES + (MAX_PARTICLES - MIN_PARTICLES) * scale),
+    width: Math.round((MIN_WIDTH_PX + (MAX_WIDTH_PX - MIN_WIDTH_PX) * scale) * 10) / 10,
+  };
 }
 
-/** Per commitment: when the burst reaches it and how it ends up. */
+const FULL_PCT = 100;
+/** Outcomes that leave a commitment's escrow where it was. */
+const ESCROW_UNTOUCHED = new Set<CascadeKind>(["opened", "skipped", "resumed"]);
+/** Outcomes that move `amountWei` out of escrow. */
+const ESCROW_MOVED = new Set<CascadeKind>(["paid", "paused"]);
+
+/** Share of the commitment's escrow left after this step, 0-100. */
+function escrowLeftPct(step: CascadeStep, commitment: Commitment | undefined): number {
+  if (ESCROW_UNTOUCHED.has(step.kind)) return FULL_PCT;
+  if (step.kind === "drained") return 0;
+  const full = commitment && commitment.amount > 0n ? commitment.amount : step.amountWei || 1n;
+  const moved = ESCROW_MOVED.has(step.kind) ? step.amountWei : 0n;
+  return Math.max(0, Math.min(FULL_PCT, Number(((full - moved) * BigInt(FULL_PCT)) / full)));
+}
+
+/** Per commitment: when the burst reaches it (its first step) and how it ends up (its last step). */
 export function nodeEffects(playback: PlayerState, eco: Ecosystem): Map<number, NodeCascade> {
   const { cascade, schedule, key } = playback;
   const effects = new Map<number, NodeCascade>();
   cascade.steps.forEach((step, i) => {
-    const existing = effects.get(step.commitmentId);
-    const c = eco.commitments.find((x) => x.id === step.commitmentId);
-    const full = c?.amount && c.amount > 0n ? c.amount : step.amountWei || 1n;
-    const moved = step.kind === "paid" || step.kind === "paused" ? step.amountWei : 0n;
-    const leftPct = step.kind === "drained" ? 0 : Math.max(0, Math.min(100, Number(((full - moved) * 100n) / full)));
+    const commitment = eco.commitments.find((x) => x.id === step.commitmentId);
     effects.set(step.commitmentId, {
       key,
-      delayMs: existing?.delayMs ?? schedule.startMs[i]!, // the first step is when the burst arrives
+      delayMs: effects.get(step.commitmentId)?.delayMs ?? schedule.startMs[i]!,
       kind: step.kind,
       amountWei: step.amountWei,
-      leftPct: step.kind === "opened" || step.kind === "skipped" || step.kind === "resumed" ? 100 : leftPct,
+      leftPct: escrowLeftPct(step, commitment),
     });
   });
   return effects;
 }
 
 /** Adds a click's dependency signal: blue rings on the nodes it reaches, blue particles on its path. */
-export function decorateSignal(graph: { nodes: Node[]; edges: Edge[] }, ripple: SignalRipple | null): { nodes: Node[]; edges: Edge[] } {
+export function decorateSignal(
+  graph: { nodes: Node[]; edges: Edge[] },
+  ripple: SignalRipple | null,
+): { nodes: Node[]; edges: Edge[] } {
   if (!ripple) return graph;
   const nodes = graph.nodes.map((n) => {
     const hops = ripple.hops.get(n.id);
@@ -53,14 +86,27 @@ export function decorateSignal(graph: { nodes: Node[]; edges: Edge[] }, ripple: 
   const edges = graph.edges.map((e) => {
     const hit = ripple.edges.get(e.id);
     if (!hit) return e;
-    const particles = { key: ripple.key, delayMs: hit.delayMs, count: 3, width: 2.5, color: SIGNAL_COLOR, travelS: SIGNAL_TRAVEL_MS / 1000, reverse: hit.reverse, fadeOut: true };
+    const particles = {
+      key: ripple.key,
+      delayMs: hit.delayMs,
+      count: 3,
+      width: 2.5,
+      color: SIGNAL_COLOR,
+      travelS: SIGNAL_TRAVEL_MS / 1000,
+      reverse: hit.reverse,
+      fadeOut: true,
+    };
     return { ...e, data: { ...e.data, particles } };
   });
   return { nodes, edges };
 }
 
 /** Adds the playing cascade to a built graph: node effects, edge particles and the shockwave source. */
-export function decorateGraph(graph: { nodes: Node[]; edges: Edge[] }, playback: PlayerState | null, eco: Ecosystem): { nodes: Node[]; edges: Edge[] } {
+export function decorateGraph(
+  graph: { nodes: Node[]; edges: Edge[] },
+  playback: PlayerState | null,
+  eco: Ecosystem,
+): { nodes: Node[]; edges: Edge[] } {
   if (!playback) return graph;
   const effects = nodeEffects(playback, eco);
   const nodes = graph.nodes.map((n) => {
@@ -76,7 +122,13 @@ export function decorateGraph(graph: { nodes: Node[]; edges: Edge[] }, playback:
     const effect = effects.get(Number(e.id.slice(5)));
     if (!effect) return e;
     const size = particleSize(effect.amountWei);
-    return { ...e, data: { ...e.data, particles: { key: playback.key, delayMs: effect.delayMs, color: CASCADE_STROKE[effect.kind], ...size } } };
+    return {
+      ...e,
+      data: {
+        ...e.data,
+        particles: { key: playback.key, delayMs: effect.delayMs, color: CASCADE_STROKE[effect.kind], ...size },
+      },
+    };
   });
   return { nodes, edges };
 }
@@ -95,28 +147,41 @@ export interface SignalRipple {
   edges: Map<string, { delayMs: number; reverse: boolean }>;
 }
 
+/** One breadth-first step: every unvisited neighbour of `node` is reached one hop later. */
+function spreadFrom(
+  node: string,
+  depth: number,
+  edges: readonly Pick<Edge, "id" | "source" | "target">[],
+  hops: Map<string, number>,
+  via: Map<string, { delayMs: number; reverse: boolean }>,
+  next: string[],
+): void {
+  for (const e of edges) {
+    const forward = e.source === node;
+    if (!forward && e.target !== node) continue;
+    const other = forward ? e.target : e.source;
+    if (hops.has(other)) continue;
+    hops.set(other, depth + 1);
+    via.set(e.id, { delayMs: depth * SIGNAL_HOP_MS, reverse: !forward });
+    next.push(other);
+  }
+}
+
 /**
  * The signal from a clicked node: it spreads over every connection, up and down, one hop at a time,
  * so the whole neighbourhood that depends on (or is depended on by) the node lights up in order.
  */
-export function signalRipple(edges: readonly Pick<Edge, "id" | "source" | "target">[], originId: string, key: number): SignalRipple {
+export function signalRipple(
+  edges: readonly Pick<Edge, "id" | "source" | "target">[],
+  originId: string,
+  key: number,
+): SignalRipple {
   const hops = new Map<string, number>([[originId, 0]]);
   const via = new Map<string, { delayMs: number; reverse: boolean }>();
   let frontier = [originId];
   while (frontier.length > 0) {
     const next: string[] = [];
-    for (const node of frontier) {
-      const depth = hops.get(node)!;
-      for (const e of edges) {
-        const forward = e.source === node;
-        if (!forward && e.target !== node) continue;
-        const other = forward ? e.target : e.source;
-        if (hops.has(other)) continue;
-        hops.set(other, depth + 1);
-        via.set(e.id, { delayMs: depth * SIGNAL_HOP_MS, reverse: !forward });
-        next.push(other);
-      }
-    }
+    for (const node of frontier) spreadFrom(node, hops.get(node)!, edges, hops, via, next);
     frontier = next;
   }
   return { key, originId, hops, edges: via };

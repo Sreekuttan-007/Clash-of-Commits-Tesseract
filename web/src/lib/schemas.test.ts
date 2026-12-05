@@ -9,7 +9,14 @@ const deployment = {
   relayerUrl: "http://localhost:8787",
   demoMode: true,
   accounts: [{ label: "Contributor", address: A }],
-  registry: A, vault: A, trampoline: A, adapter: A, engine: A, releaseSeverityCondition: A, maintainerApprovalCondition: A, blastRadius: A,
+  registry: A,
+  vault: A,
+  trampoline: A,
+  adapter: A,
+  engine: A,
+  releaseSeverityCondition: A,
+  maintainerApprovalCondition: A,
+  blastRadius: A,
 };
 
 describe("DeploymentSchema", () => {

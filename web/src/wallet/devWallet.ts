@@ -34,8 +34,12 @@ function createProvider(options: DevWalletOptions, initial: Address) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }),
     });
-    const body = (await response.json()) as { result?: unknown; error?: { message: string; code: number; data?: unknown } };
-    if (body.error) throw Object.assign(new Error(body.error.message), { code: body.error.code, data: body.error.data });
+    const body = (await response.json()) as {
+      result?: unknown;
+      error?: { message: string; code: number; data?: unknown };
+    };
+    if (body.error)
+      throw Object.assign(new Error(body.error.message), { code: body.error.code, data: body.error.data });
     return body.result;
   };
 
@@ -120,14 +124,12 @@ function devWalletConnector(options: DevWalletOptions) {
 }
 
 /** The dev wallet as a RainbowKit wallet, so it appears in the connect dialog. */
-export const anvilWallet =
-  (options: DevWalletOptions) =>
-  (): Wallet => ({
-    id: "kascade-dev",
-    name: "Anvil dev wallet",
-    iconUrl: "/favicon.svg",
-    iconBackground: "#0a0f1f",
-    installed: true,
-    createConnector: (walletDetails) =>
-      createConnector((config) => ({ ...devWalletConnector(options)(config), ...walletDetails })),
-  });
+export const anvilWallet = (options: DevWalletOptions) => (): Wallet => ({
+  id: "kascade-dev",
+  name: "Anvil dev wallet",
+  iconUrl: "/favicon.svg",
+  iconBackground: "#0a0f1f",
+  installed: true,
+  createConnector: (walletDetails) =>
+    createConnector((config) => ({ ...devWalletConnector(options)(config), ...walletDetails })),
+});

@@ -1,12 +1,5 @@
 import { formatEth } from "./format";
-import {
-  ACTION_LABEL,
-  ActionKind,
-  EventKind,
-  SEVERITY_LABEL,
-  TriggerKind,
-  type Severity,
-} from "./domain";
+import { ACTION_LABEL, ActionKind, EventKind, SEVERITY_LABEL, TriggerKind, type Severity } from "./domain";
 
 interface SentenceParts {
   trigger: TriggerKind;

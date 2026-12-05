@@ -4,15 +4,26 @@ import {
   ACTION_LABEL,
   type Commitment,
   type Ecosystem,
+  EventKind,
+  type Project,
+  SEVERITY_LABEL,
+  Severity,
   Status,
   TriggerKind,
   isLive,
   shortName,
 } from "./domain";
 
+/** Layout grid, in pixels: one column per project, one row per dependency level. */
 const COLUMN_WIDTH = 330;
 const LEVEL_HEIGHT = 240;
+/** Vertical step between a project's commitment chips. */
 const CHIP_HEIGHT = 102;
+/** Where a project's first commitment chip sits relative to the project card. */
+const CHIP_INSET_X = 20;
+const CHIP_OFFSET_Y = 120;
+/** Each cascade level's legacy pulse starts this much later than the one above. */
+const PULSE_DELAY_PER_DEPTH_MS = 450;
 
 export interface ProjectNodeData extends Record<string, unknown> {
   kind: "project";
@@ -112,15 +123,19 @@ function levelsOf(eco: Ecosystem): Map<string, number> {
 const whenLabel = (c: Commitment, eco: Ecosystem): string => {
   if (c.parentId !== null) return `#${c.parentId} pays out`;
   const upstream = shortName(eco.projects.find((p) => p.id === c.source)?.name ?? "upstream");
-  return c.eventKind === 1 ? `${upstream} advisory` : `${upstream} release ≥ ${["Patch", "Minor", "Major", "Critical"][c.minSeverity ?? 0]}`;
+  return c.eventKind === EventKind.Advisory
+    ? `${upstream} advisory`
+    : `${upstream} release ≥ ${SEVERITY_LABEL[c.minSeverity ?? Severity.Patch]}`;
 };
 
-/** Lays out projects by dependency level and hangs each project's commitments below it. */
-export function buildGraph(
-  eco: Ecosystem,
-  selection: GraphSelection,
-  pulses: readonly Pulse[],
-): { nodes: Node[]; edges: Edge[] } {
+interface Position {
+  x: number;
+  y: number;
+}
+const ORIGIN: Position = { x: 0, y: 0 };
+
+/** Projects grouped by dependency level (alphabetical within a level), each row centred on the widest. */
+function projectPositions(eco: Ecosystem): Map<string, Position> {
   const levels = levelsOf(eco);
   const byLevel = new Map<number, string[]>();
   for (const p of [...eco.projects].sort((a, b) => a.name.localeCompare(b.name))) {
@@ -128,37 +143,37 @@ export function buildGraph(
     byLevel.set(level, [...(byLevel.get(level) ?? []), p.id]);
   }
   const widest = Math.max(1, ...[...byLevel.values()].map((ids) => ids.length));
-
-  const nodes: Node[] = [];
-  const position = new Map<string, { x: number; y: number }>();
+  const position = new Map<string, Position>();
   for (const [level, ids] of byLevel) {
     const rowWidth = ids.length * COLUMN_WIDTH;
     ids.forEach((id, i) => {
-      const x = ((widest * COLUMN_WIDTH - rowWidth) / 2) + i * COLUMN_WIDTH;
-      position.set(id, { x, y: level * LEVEL_HEIGHT });
+      position.set(id, { x: (widest * COLUMN_WIDTH - rowWidth) / 2 + i * COLUMN_WIDTH, y: level * LEVEL_HEIGHT });
     });
   }
+  return position;
+}
 
-  for (const project of eco.projects) {
-    const at = position.get(project.id) ?? { x: 0, y: 0 };
-    const owned = eco.commitments.filter((c) => c.projectId === project.id);
-    const data: ProjectNodeData = {
-      kind: "project",
-      projectId: project.id,
-      name: project.name,
-      maintainer: project.maintainers[0] ?? "0x0",
-      escrowedWei: owned.filter((c) => isLive(c.status)).reduce((sum, c) => sum + c.escrow, 0n),
-      liveCount: owned.filter((c) => isLive(c.status)).length,
-      affected: selection.affectedProjects.has(project.id),
-      selected: selection.node === projectNodeId(project.id),
-    };
-    nodes.push({ id: projectNodeId(project.id), type: "project", position: at, data });
-  }
+function projectNode(project: Project, eco: Ecosystem, at: Position, selection: GraphSelection): Node {
+  const live = eco.commitments.filter((c) => c.projectId === project.id && isLive(c.status));
+  const data: ProjectNodeData = {
+    kind: "project",
+    projectId: project.id,
+    name: project.name,
+    maintainer: project.maintainers[0] ?? "0x0",
+    escrowedWei: live.reduce((sum, c) => sum + c.escrow, 0n),
+    liveCount: live.length,
+    affected: selection.affectedProjects.has(project.id),
+    selected: selection.node === projectNodeId(project.id),
+  };
+  return { id: projectNodeId(project.id), type: "project", position: at, data };
+}
 
+/** Each project's commitments as chips stacked under its card, in id order. */
+function commitmentNodes(eco: Ecosystem, position: Map<string, Position>, selection: GraphSelection): Node[] {
   const rowOf = new Map<string, number>();
-  for (const c of eco.commitments) {
+  return eco.commitments.map((c) => {
     const owner = eco.projects.find((p) => p.id === c.projectId);
-    const at = position.get(c.projectId) ?? { x: 0, y: 0 };
+    const at = position.get(c.projectId) ?? ORIGIN;
     const row = rowOf.get(c.projectId) ?? 0;
     rowOf.set(c.projectId, row + 1);
     const data: CommitmentNodeData = {
@@ -169,46 +184,65 @@ export function buildGraph(
       selected: selection.node === commitmentNodeId(c.id),
       when: whenLabel(c, eco),
     };
-    nodes.push({
+    return {
       id: commitmentNodeId(c.id),
       type: "commitment",
-      position: { x: at.x + 20, y: at.y + 120 + row * CHIP_HEIGHT },
+      position: { x: at.x + CHIP_INSET_X, y: at.y + CHIP_OFFSET_Y + row * CHIP_HEIGHT },
       data,
-    });
-  }
+    };
+  });
+}
 
+/** Dashed "depended on by" edges from each upstream to its dependents. */
+function dependencyEdges(eco: Ecosystem): Edge[] {
+  return eco.dependencies.map(({ downstream, upstream }) => ({
+    id: `dep:${downstream}:${upstream}`,
+    source: projectNodeId(upstream),
+    target: projectNodeId(downstream),
+    type: "pulse",
+    label: "depended on by",
+    data: {},
+    style: { strokeDasharray: "2 6", strokeWidth: 1.5 },
+    labelStyle: { fill: "var(--color-muted)", fontSize: 11 },
+    labelBgStyle: { fill: "var(--color-bg)" },
+  }));
+}
+
+/** What fires each live commitment: its upstream project (amber) or its parent commitment (cascade). */
+function triggerEdges(eco: Ecosystem, pulses: readonly Pulse[]): Edge[] {
   const pulseFor = (childId: number): PulseEdgeData => {
     const hit = pulses.find((p) => p.id === childId);
-    return hit ? { pulseKey: hit.seenAt, delayMs: hit.depth * 450 } : {};
+    return hit ? { pulseKey: hit.seenAt, delayMs: hit.depth * PULSE_DELAY_PER_DEPTH_MS } : {};
   };
+  return eco.commitments
+    .filter((c) => c.status !== Status.Refunded && c.status !== Status.Drained)
+    .map((c) => {
+      const upstreamTrigger = c.trigger === TriggerKind.UpstreamEvent;
+      return {
+        id: `fire:${c.id}`,
+        source: upstreamTrigger ? projectNodeId(c.source) : commitmentNodeId(c.parentId!),
+        target: commitmentNodeId(c.id),
+        type: "pulse",
+        data: pulseFor(c.id),
+        style: upstreamTrigger
+          ? { stroke: "var(--color-amber)", strokeWidth: 1.5, opacity: 0.6 }
+          : { stroke: "var(--color-cyan)", strokeWidth: 2 },
+        animated: false,
+        ariaLabel: `${upstreamTrigger ? "event" : "cascade"} trigger of commitment ${c.id} (${ACTION_LABEL[c.action]})`,
+      };
+    });
+}
 
-  const edges: Edge[] = [];
-  for (const { downstream, upstream } of eco.dependencies) {
-    edges.push({
-      id: `dep:${downstream}:${upstream}`,
-      source: projectNodeId(upstream),
-      target: projectNodeId(downstream),
-      type: "pulse",
-      label: "depended on by",
-      data: {},
-      style: { strokeDasharray: "2 6", strokeWidth: 1.5 },
-      labelStyle: { fill: "var(--color-muted)", fontSize: 11 },
-      labelBgStyle: { fill: "var(--color-bg)" },
-    });
-  }
-  for (const c of eco.commitments) {
-    if (c.status === Status.Refunded || c.status === Status.Drained) continue;
-    const upstreamTrigger = c.trigger === TriggerKind.UpstreamEvent;
-    edges.push({
-      id: `fire:${c.id}`,
-      source: upstreamTrigger ? projectNodeId(c.source) : commitmentNodeId(c.parentId!),
-      target: commitmentNodeId(c.id),
-      type: "pulse",
-      data: pulseFor(c.id),
-      style: upstreamTrigger ? { stroke: "var(--color-amber)", strokeWidth: 1.5, opacity: 0.6 } : { stroke: "var(--color-cyan)", strokeWidth: 2 },
-      animated: false,
-      ariaLabel: `${upstreamTrigger ? "event" : "cascade"} trigger of commitment ${c.id} (${ACTION_LABEL[c.action]})`,
-    });
-  }
-  return { nodes, edges };
+/** Lays out projects by dependency level and hangs each project's commitments below it. */
+export function buildGraph(
+  eco: Ecosystem,
+  selection: GraphSelection,
+  pulses: readonly Pulse[],
+): { nodes: Node[]; edges: Edge[] } {
+  const position = projectPositions(eco);
+  const nodes = [
+    ...eco.projects.map((project) => projectNode(project, eco, position.get(project.id) ?? ORIGIN, selection)),
+    ...commitmentNodes(eco, position, selection),
+  ];
+  return { nodes, edges: [...dependencyEdges(eco), ...triggerEdges(eco, pulses)] };
 }

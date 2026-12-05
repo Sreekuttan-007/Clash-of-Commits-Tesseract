@@ -40,6 +40,12 @@ export const ecosystem: Ecosystem = {
   ],
   commitments: [
     commitment(),
-    commitment({ id: 1, projectId: PROJECT_C, trigger: TriggerKind.CommitmentExecuted, parentId: 0, source: `0x${"00".repeat(31)}00` }),
+    commitment({
+      id: 1,
+      projectId: PROJECT_C,
+      trigger: TriggerKind.CommitmentExecuted,
+      parentId: 0,
+      source: `0x${"00".repeat(31)}00`,
+    }),
   ],
 };

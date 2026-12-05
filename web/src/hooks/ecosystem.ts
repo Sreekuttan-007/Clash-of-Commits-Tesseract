@@ -1,11 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { decodeAbiParameters, parseEventLogs, type Hex, type PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
-import {
-  commitmentEngineAbi,
-  escrowVaultAbi,
-  projectRegistryAbi,
-} from "@/generated/abis";
+import { commitmentEngineAbi, escrowVaultAbi, projectRegistryAbi } from "@/generated/abis";
 import type { Deployment } from "@/lib/deployment";
 import {
   type Commitment,
@@ -57,7 +53,9 @@ async function loadEcosystem(client: PublicClient, d: Deployment): Promise<Ecosy
     }
   }
 
-  const count = Number(await client.readContract({ address: d.engine, abi: commitmentEngineAbi, functionName: "commitmentCount" }));
+  const count = Number(
+    await client.readContract({ address: d.engine, abi: commitmentEngineAbi, functionName: "commitmentCount" }),
+  );
   const ids = Array.from({ length: count }, (_, i) => i);
 
   // Plain parallel reads rather than Multicall3, which a fresh local chain may not have.

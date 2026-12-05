@@ -11,9 +11,7 @@ export function createAppConfig(deployment: Deployment) {
     name: deployment.chainId === 31337 ? "Anvil (local)" : `Chain ${deployment.chainId}`,
     nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
     rpcUrls: { default: { http: [deployment.rpcUrl] } },
-    blockExplorers: deployment.explorerUrl
-      ? { default: { name: "Explorer", url: deployment.explorerUrl } }
-      : undefined,
+    blockExplorers: deployment.explorerUrl ? { default: { name: "Explorer", url: deployment.explorerUrl } } : undefined,
   });
 
   const devWallet = anvilWallet({

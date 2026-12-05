@@ -10,7 +10,13 @@ import type { z } from "zod";
 
 type DeliveryRow = z.infer<typeof DeliveryRowSchema>;
 
-const TONE: Record<DeliveryRow["status"], Tone> = { pending: "amber", processing: "amber", done: "ok", ignored: "neutral", failed: "bad" };
+const TONE: Record<DeliveryRow["status"], Tone> = {
+  pending: "amber",
+  processing: "amber",
+  done: "ok",
+  ignored: "neutral",
+  failed: "bad",
+};
 
 /**
  * Development only. Each button asks the relayer to send itself a real, HMAC-signed GitHub
@@ -23,7 +29,8 @@ export function DemoPanel() {
 
   const deliveries = useQuery({
     queryKey: ["deliveries"],
-    queryFn: async () => DeliveriesResponseSchema.parse(await (await fetch(`${relayerUrl}/deliveries`)).json()).deliveries,
+    queryFn: async () =>
+      DeliveriesResponseSchema.parse(await (await fetch(`${relayerUrl}/deliveries`)).json()).deliveries,
     refetchInterval: 2_000,
     retry: false,
   });
@@ -44,14 +51,25 @@ export function DemoPanel() {
   });
 
   return (
-    <Section title="Demo control panel" hint="Development only. Sends a real HMAC-signed webhook to the relayer, as GitHub would.">
+    <Section
+      title="Demo control panel"
+      hint="Development only. Sends a real HMAC-signed webhook to the relayer, as GitHub would."
+    >
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" disabled={simulate.isPending} onClick={() => simulate.mutate("release")}>
-          {simulate.isPending && simulate.variables === "release" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Megaphone className="h-4 w-4" aria-hidden />}
+          {simulate.isPending && simulate.variables === "release" ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <Megaphone className="h-4 w-4" aria-hidden />
+          )}
           Publish critical release of lib-a
         </Button>
         <Button variant="outline" disabled={simulate.isPending} onClick={() => simulate.mutate("advisory")}>
-          {simulate.isPending && simulate.variables === "advisory" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ShieldAlert className="h-4 w-4" aria-hidden />}
+          {simulate.isPending && simulate.variables === "advisory" ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <ShieldAlert className="h-4 w-4" aria-hidden />
+          )}
           Publish security advisory
         </Button>
       </div>

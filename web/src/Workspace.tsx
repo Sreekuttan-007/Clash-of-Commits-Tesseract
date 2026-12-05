@@ -1,66 +1,42 @@
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import * as Tabs from "@radix-ui/react-tabs";
-import { Activity as ActivityIcon, GitBranch, Hammer, ListChecks, LogOut } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { useDisconnect } from "wagmi";
-import { AccountSwitcher } from "@/components/AccountSwitcher";
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { BlastRadiusPanel } from "@/components/BlastRadiusPanel";
 import { BountyBoard } from "@/components/BountyBoard";
-import { CommitmentBuilder } from "@/components/CommitmentBuilder";
 import { DemoPanel } from "@/components/DemoPanel";
 import { DetailPanel } from "@/components/DetailPanel";
+import { EcosystemGraph } from "@/components/graph/EcosystemGraph";
 import { GraphTable } from "@/components/GraphTable";
 import { Hero } from "@/components/Hero";
-import { Sidebar, type NavGroup } from "@/components/Sidebar";
+import { Sidebar } from "@/components/Sidebar";
 import { StatsStrip } from "@/components/StatsStrip";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { TxToasts } from "@/components/TxToasts";
-import { WalletMismatch } from "@/components/WalletMismatch";
-import { EcosystemGraph } from "@/components/graph/EcosystemGraph";
 import { Card, CardContent } from "@/components/ui/card";
+import { WalletMismatch } from "@/components/WalletMismatch";
+import { MobileTabs, SidebarFooter, SkipLink, WorkspaceHeader } from "@/components/workspace/chrome";
+import { CreateTab } from "@/components/workspace/CreateTab";
+import { NAV, type Tab } from "@/components/workspace/nav";
 import { useActivity, useLiveRefresh } from "@/hooks/activity";
+import { useCascadePlayer } from "@/hooks/cascadePlayer";
+import { useDeployment } from "@/hooks/deployment";
+import { useEcosystem } from "@/hooks/ecosystem";
 import { useLiveCascade } from "@/hooks/useLiveCascade";
 import { useRecentPulses } from "@/hooks/useRecentPulses";
-import { useCascadePlayer } from "@/hooks/cascadePlayer";
-import { useContracts, useDeployment } from "@/hooks/deployment";
-import { useEcosystem } from "@/hooks/ecosystem";
-import { useTx } from "@/hooks/tx";
 import { useViewer } from "@/hooks/viewer";
 import type { GraphSelection } from "@/lib/graph";
-
-const NAV: readonly NavGroup[] = [
-  {
-    title: "Workspace",
-    items: [
-      { value: "graph", label: "Ecosystem", icon: GitBranch },
-      { value: "activity", label: "Activity", icon: ActivityIcon },
-    ],
-  },
-  {
-    title: "Funding",
-    items: [
-      { value: "create", label: "Create", icon: Hammer },
-      { value: "bounties", label: "Bounty board", icon: ListChecks },
-    ],
-  },
-];
-const TABS = NAV.flatMap((g) => g.items);
-const PAGE_TITLE: Record<string, string> = { graph: "Ecosystem", activity: "Activity", create: "Create commitment", bounties: "Bounty board" };
 
 const NO_IDS: ReadonlySet<never> = new Set();
 
 /** The signed-in workspace. Loaded only after sign-in, so the sign-in page stays light. */
 export default function Workspace() {
-  const deployment = useDeployment();
-  const { disconnect } = useDisconnect();
+  const { demoMode } = useDeployment();
   const ecosystem = useEcosystem();
   const activity = useActivity();
   const viewer = useViewer(ecosystem.data);
-  const tx = useTx();
   useLiveRefresh();
+  const eco = ecosystem.data;
 
-  const [tab, setTab] = useState<string>("graph");
+  const [tab, setTab] = useState<Tab>("graph");
   const [selected, setSelected] = useState<string | undefined>();
   // The side panel opens from the table only; a graph click just shows the explainer bubble.
   const [panelNode, setPanelNode] = useState<string | undefined>();
@@ -68,91 +44,39 @@ export default function Workspace() {
     setSelected(nodeId);
     setPanelNode(nodeId);
   }, []);
+
+  // What the Blast Radius preview would touch, highlighted on the graph.
   const [affected, setAffected] = useState<{ commitments: ReadonlySet<number>; projects: ReadonlySet<string> }>({
     commitments: NO_IDS,
     projects: NO_IDS,
   });
-  const [builderBusy, setBuilderBusy] = useState(false);
-
-  const pulses = useRecentPulses(activity.data);
-
-  // Cascades: a live one plays by itself when its events arrive; the preview plays on request.
-  const player = useCascadePlayer();
-  useLiveCascade(activity.data, ecosystem.data, player.play);
-
+  const onAffected = useCallback(
+    (commitments: Set<number>, projects: Set<string>) => setAffected({ commitments, projects }),
+    [],
+  );
   const selection: GraphSelection = useMemo(
     () => ({ node: selected, affectedCommitments: affected.commitments, affectedProjects: affected.projects }),
     [selected, affected],
   );
-  const onAffected = useCallback((commitments: Set<number>, projects: Set<string>) => setAffected({ commitments, projects }), []);
 
-  const { engine } = useContracts();
-  const eco = ecosystem.data;
-  const dependenciesOf = useCallback(
-    (projectId: string) => {
-      const ids = new Set(eco?.dependencies.filter((d) => d.downstream === projectId).map((d) => d.upstream));
-      return (eco?.projects ?? []).filter((p) => ids.has(p.id));
-    },
-    [eco],
-  );
-
+  // Cascades: a live one plays by itself when its events arrive; the preview plays on request.
+  const pulses = useRecentPulses(activity.data);
+  const player = useCascadePlayer();
+  useLiveCascade(activity.data, ecosystem.data, player.play);
 
   return (
-    <Tabs.Root value={tab} onValueChange={setTab} orientation="vertical" className="flex min-h-screen">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-lg focus:bg-cyan focus:px-4 focus:py-2 focus:text-bg">
-        Skip to content
-      </a>
-
-      <Sidebar
-        groups={NAV}
-        footer={
-          <div className="space-y-2">
-            {deployment.demoMode && (
-              <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">
-                <span className="font-semibold text-fg">Local demo</span> on chain {deployment.chainId}
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => disconnect()}
-              className="flex h-8 w-full items-center gap-2 rounded-lg px-3 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg"
-            >
-              <LogOut className="h-4 w-4" aria-hidden />
-              Sign out
-            </button>
-          </div>
-        }
-      />
+    <Tabs.Root
+      value={tab}
+      onValueChange={(value) => setTab(value as Tab)}
+      orientation="vertical"
+      className="flex min-h-screen"
+    >
+      <SkipLink />
+      <Sidebar groups={NAV} footer={<SidebarFooter />} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-line bg-bg/85 px-5 py-2 backdrop-blur sm:px-8">
-          <div className="flex items-center gap-3">
-            <h1 className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-              <span className="sr-only">Kascade: </span>
-              {PAGE_TITLE[tab]}
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            {deployment.demoMode && <AccountSwitcher />}
-            <ConnectButton showBalance={false} chainStatus="icon" accountStatus="address" />
-            <ThemeToggle />
-          </div>
-        </header>
-
-        {/* Phones have no sidebar: the same tabs as a scrolling strip. */}
-        <Tabs.List aria-label="Sections" className="flex gap-1 overflow-x-auto border-b border-line px-4 py-2 md:hidden">
-          {TABS.map(({ value, label, icon: Icon }) => (
-            <Tabs.Trigger
-              key={value}
-              value={value}
-              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-muted data-[state=active]:bg-cyan/10 data-[state=active]:text-cyan"
-            >
-              <Icon className="h-4 w-4" aria-hidden />
-              {label}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
-
+        <WorkspaceHeader tab={tab} />
+        <MobileTabs />
         <WalletMismatch />
 
         <main id="main" className="grid flex-1 gap-6 px-5 py-6 sm:px-8 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -183,25 +107,7 @@ export default function Workspace() {
             </Tabs.Content>
 
             <Tabs.Content value="create">
-              <CommitmentBuilder
-                projects={eco?.projects ?? []}
-                commitments={eco?.commitments ?? []}
-                maintainedProjects={viewer.maintainedProjects}
-                dependenciesOf={dependenciesOf}
-                conditionAddress={deployment.releaseSeverityCondition}
-                busy={builderBusy}
-                onSubmit={async (params, value) => {
-                  setBuilderBusy(true);
-                  try {
-                    await tx.run("Create commitment", { ...engine, functionName: "createCommitment", args: [params], value });
-                    setTab("graph");
-                  } catch {
-                    // shown in the toast
-                  } finally {
-                    setBuilderBusy(false);
-                  }
-                }}
-              />
+              <CreateTab ecosystem={eco} viewer={viewer} onCreated={() => setTab("graph")} />
             </Tabs.Content>
 
             <Tabs.Content value="bounties">
@@ -222,7 +128,7 @@ export default function Workspace() {
                 player.play(cascade);
               }}
             />
-            {deployment.demoMode && <DemoPanel />}
+            {demoMode && <DemoPanel />}
             {tab !== "activity" && <ActivityFeed entries={activity.data} limit={6} compact />}
           </aside>
         </main>

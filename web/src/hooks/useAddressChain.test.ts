@@ -11,9 +11,10 @@ describe("useAddressChain", () => {
   it("links blocks in step with typed characters", () => {
     const { result } = renderHook(() => useAddressChain(20, false));
     const typed = "0x90F79bf6EB"; // 10 of 40 hex characters, one keystroke at a time
-    for (let i = 1; i <= typed.length; i++) act(() => {
-      result.current.type(typed.slice(0, i));
-    });
+    for (let i = 1; i <= typed.length; i++)
+      act(() => {
+        result.current.type(typed.slice(0, i));
+      });
     expect(result.current.hex).toBe(10);
     expect(result.current.shown).toBe(5);
     expect(result.current.ready).toBe(false);

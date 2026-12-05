@@ -49,9 +49,18 @@ describe("buildSentence", () => {
   });
 
   it("describes cascades, grants and patch bounties", () => {
-    expect(buildSentence({ ...base, trigger: TriggerKind.CommitmentExecuted, sourceName: "#0" })).toContain("WHEN commitment #0 pays out");
-    expect(buildSentence({ ...base, action: ActionKind.Grant, payeeName: "lib-a" })).toContain("pay 1 ETH to a maintainer of lib-a");
-    const patch = buildSentence({ ...base, eventKind: EventKind.Advisory, action: ActionKind.PatchBounty, rewardWei: 12n * 10n ** 16n });
+    expect(buildSentence({ ...base, trigger: TriggerKind.CommitmentExecuted, sourceName: "#0" })).toContain(
+      "WHEN commitment #0 pays out",
+    );
+    expect(buildSentence({ ...base, action: ActionKind.Grant, payeeName: "lib-a" })).toContain(
+      "pay 1 ETH to a maintainer of lib-a",
+    );
+    const patch = buildSentence({
+      ...base,
+      eventKind: EventKind.Advisory,
+      action: ActionKind.PatchBounty,
+      rewardWei: 12n * 10n ** 16n,
+    });
     expect(patch).toContain("security advisory");
     expect(patch).toContain("0.12 ETH patch bounty");
   });
@@ -59,12 +68,15 @@ describe("buildSentence", () => {
 
 describe("explainError", () => {
   it("turns a decoded contract error into advice", () => {
-    const reverted = Object.assign(Object.create(ContractFunctionRevertedError.prototype) as ContractFunctionRevertedError, {
-      data: { errorName: "SelfApproval" },
-      walk(fn: (e: unknown) => boolean) {
-        return fn(this) ? this : null;
+    const reverted = Object.assign(
+      Object.create(ContractFunctionRevertedError.prototype) as ContractFunctionRevertedError,
+      {
+        data: { errorName: "SelfApproval" },
+        walk(fn: (e: unknown) => boolean) {
+          return fn(this) ? this : null;
+        },
       },
-    });
+    );
     const error = Object.assign(Object.create(BaseError.prototype) as BaseError, {
       shortMessage: "x",
       walk: (fn: (e: unknown) => boolean) => (fn(reverted) ? reverted : null),
@@ -104,7 +116,11 @@ describe("buildGraph", () => {
   });
 
   it("marks nodes the blast radius preview touches", () => {
-    const { nodes } = buildGraph(ecosystem, { ...empty, affectedCommitments: new Set([0]), affectedProjects: new Set([PROJECT_B]) }, []);
+    const { nodes } = buildGraph(
+      ecosystem,
+      { ...empty, affectedCommitments: new Set([0]), affectedProjects: new Set([PROJECT_B]) },
+      [],
+    );
     expect(nodes.find((n) => n.id === "c:0")?.data.affected).toBe(true);
     expect(nodes.find((n) => n.id === "c:1")?.data.affected).toBe(false);
     expect(nodes.find((n) => n.id === `p:${PROJECT_B}`)?.data.affected).toBe(true);

@@ -15,7 +15,11 @@ export function AccountSwitcher() {
       <Label htmlFor="persona" className="mb-0 whitespace-nowrap text-xs text-muted">
         Act as
       </Label>
-      <Select id="persona" value={address ?? ""} onChange={(e) => devWalletControl.select(e.target.value as `0x${string}`)}>
+      <Select
+        id="persona"
+        value={address ?? ""}
+        onChange={(e) => devWalletControl.select(e.target.value as `0x${string}`)}
+      >
         {accounts.map((a) => (
           <option key={a.address} value={a.address}>
             {a.label} ({shortAddress(a.address)})

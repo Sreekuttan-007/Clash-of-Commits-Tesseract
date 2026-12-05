@@ -2,12 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { parseEventLogs, type Hex, type PublicClient } from "viem";
 import { usePublicClient, useWatchContractEvent } from "wagmi";
-import {
-  commitmentEngineAbi,
-  escrowVaultAbi,
-  eventAdapterAbi,
-  maintainerApprovalConditionAbi,
-} from "@/generated/abis";
+import { commitmentEngineAbi, escrowVaultAbi, eventAdapterAbi, maintainerApprovalConditionAbi } from "@/generated/abis";
 import type { Deployment } from "@/lib/deployment";
 import { useContracts, useDeployment } from "./deployment";
 import { ECOSYSTEM_KEY } from "./ecosystem";
@@ -43,7 +38,11 @@ async function loadActivity(client: PublicClient, d: Deployment): Promise<Activi
   for (const source of SOURCES(d)) {
     const logs = await client.getLogs({ address: source.address, fromBlock });
     for (const log of parseEventLogs({ abi: source.abi, logs: logs }) as unknown as {
-      eventName: string; args: Record<string, unknown>; transactionHash: Hex; blockNumber: bigint; logIndex: number;
+      eventName: string;
+      args: Record<string, unknown>;
+      transactionHash: Hex;
+      blockNumber: bigint;
+      logIndex: number;
     }[]) {
       entries.push({
         id: `${log.transactionHash}-${log.logIndex}`,
@@ -119,4 +118,3 @@ export function recentFires(entries: ActivityEntry[] | undefined, windowMs = 4_0
   }
   return fires;
 }
-

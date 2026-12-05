@@ -33,7 +33,9 @@ export async function loadDeployment(): Promise<Deployment> {
   if (!response.ok) throw new Error("No deployment found. Run `npm run dev` to deploy the contracts.");
   const parsed = DeploymentSchema.safeParse(await response.json());
   if (!parsed.success) {
-    throw new Error(`deployment.json is invalid (${parsed.error.issues[0]?.path.join(".") ?? "?"}). Restart \`npm run dev\` to rewrite it.`);
+    throw new Error(
+      `deployment.json is invalid (${parsed.error.issues[0]?.path.join(".") ?? "?"}). Restart \`npm run dev\` to rewrite it.`,
+    );
   }
   return parsed.data;
 }

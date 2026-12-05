@@ -15,9 +15,13 @@ import { cn } from "@/lib/utils";
 const ring = (affected: boolean, selected: boolean) =>
   cn(
     "kc-slab w-full rounded-lg border text-left",
-    selected ? "border-cyan [--slab-ring:0_0_0_3px_color-mix(in_oklab,var(--color-cyan)_25%,transparent)]" : "border-line",
+    selected
+      ? "border-cyan [--slab-ring:0_0_0_3px_color-mix(in_oklab,var(--color-cyan)_25%,transparent)]"
+      : "border-line",
     // The blast radius preview marks what an event would touch, softly so selection still stands out.
-    affected && !selected && "border-amber/60 [--slab-ring:0_0_0_3px_color-mix(in_oklab,var(--color-amber)_14%,transparent)]",
+    affected &&
+      !selected &&
+      "border-amber/60 [--slab-ring:0_0_0_3px_color-mix(in_oklab,var(--color-amber)_14%,transparent)]",
   );
 
 /** Colour of each cascade outcome; the same palette as the edge particles. */
@@ -43,7 +47,11 @@ function idleDelay(id: string): string {
 function NodeAura({ id, signal }: { id: string; signal?: NodeSignal }) {
   return (
     <>
-      <span aria-hidden className="kc-idle pointer-events-none absolute inset-0 -z-10 rounded-lg" style={{ animationDelay: idleDelay(id) }} />
+      <span
+        aria-hidden
+        className="kc-idle pointer-events-none absolute inset-0 -z-10 rounded-lg"
+        style={{ animationDelay: idleDelay(id) }}
+      />
       {signal &&
         (signal.origin ? (
           <span key={signal.key} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10">
@@ -51,19 +59,33 @@ function NodeAura({ id, signal }: { id: string; signal?: NodeSignal }) {
               <span
                 key={delay}
                 className="kc-shock absolute left-0 top-0 h-24 w-24 rounded-full border-2"
-                style={{ borderColor: SIGNAL_COLOR, background: `color-mix(in oklab, ${SIGNAL_COLOR} 14%, transparent)`, animationDelay: `${delay}ms` }}
+                style={{
+                  borderColor: SIGNAL_COLOR,
+                  background: `color-mix(in oklab, ${SIGNAL_COLOR} 14%, transparent)`,
+                  animationDelay: `${delay}ms`,
+                }}
               />
             ))}
           </span>
         ) : (
-          <span key={signal.key} aria-hidden className="kc-ping pointer-events-none absolute inset-0 rounded-lg border-2" style={{ animationDelay: `${signal.delayMs}ms` }} />
+          <span
+            key={signal.key}
+            aria-hidden
+            className="kc-ping pointer-events-none absolute inset-0 rounded-lg border-2"
+            style={{ animationDelay: `${signal.delayMs}ms` }}
+          />
         ))}
     </>
   );
 }
 
 const STRIPE: Record<string, string> = {
-  cyan: "bg-cyan", amber: "bg-amber", ok: "bg-ok", violet: "bg-violet", bad: "bg-bad", neutral: "bg-muted/50",
+  cyan: "bg-cyan",
+  amber: "bg-amber",
+  ok: "bg-ok",
+  violet: "bg-violet",
+  bad: "bg-bad",
+  neutral: "bg-muted/50",
 };
 
 /** Selecting happens through a real button, so keyboard and screen reader users can reach it. */
@@ -74,12 +96,20 @@ export function ProjectNode({ data }: NodeProps) {
     <div style={{ width: 290 }} className="relative">
       {source && (
         // Shockwave: the cascade starts here.
-        <span key={`shock-${d.cascade!.key}`} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10">
+        <span
+          key={`shock-${d.cascade!.key}`}
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-1/2 -z-10"
+        >
           {[0, 260].map((delay) => (
             <span
               key={delay}
               className="kc-shock absolute left-0 top-0 h-28 w-28 rounded-full border-2"
-              style={{ borderColor: "var(--color-amber)", background: "color-mix(in oklab, var(--color-amber) 12%, transparent)", animationDelay: `${delay}ms` }}
+              style={{
+                borderColor: "var(--color-amber)",
+                background: "color-mix(in oklab, var(--color-amber) 12%, transparent)",
+                animationDelay: `${delay}ms`,
+              }}
             />
           ))}
         </span>
@@ -135,18 +165,27 @@ export function CommitmentNode({ data }: NodeProps) {
           "relative flex flex-col gap-1.5 overflow-hidden py-2.5 pl-3.5 pr-2.5",
           k && (k.kind === "skipped" ? "kc-skip" : "kc-fire"),
         )}
-        style={k ? ({ "--kc-color": CASCADE_COLOR[k.kind], animationDelay: `${k.delayMs + TRAVEL_MS}ms` } as React.CSSProperties) : undefined}
+        style={
+          k
+            ? ({
+                "--kc-color": CASCADE_COLOR[k.kind],
+                animationDelay: `${k.delayMs + TRAVEL_MS}ms`,
+              } as React.CSSProperties)
+            : undefined
+        }
       >
         <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", STRIPE[STATUS_META[c.status].tone])} />
         <span className="flex items-center justify-between gap-2">
           <span className="text-sm font-semibold">
-            <span className="sr-only">Commitment </span>#{c.id} <span className="text-xs font-normal text-muted">{d.ownerName}</span>
+            <span className="sr-only">Commitment </span>#{c.id}{" "}
+            <span className="text-xs font-normal text-muted">{d.ownerName}</span>
           </span>
           <StatusBadge status={c.status} />
         </span>
         <span className="truncate text-xs text-muted">When {d.when}</span>
         <span className="text-xs">
-          <span className="font-medium tabular-nums">{formatEth(c.escrow || c.amount)} ETH</span> <span className="text-muted">{ACTION_LABEL[c.action]}</span>
+          <span className="font-medium tabular-nums">{formatEth(c.escrow || c.amount)} ETH</span>{" "}
+          <span className="text-muted">{ACTION_LABEL[c.action]}</span>
         </span>
         {k && (
           <>
@@ -163,7 +202,13 @@ export function CommitmentNode({ data }: NodeProps) {
             <span className="absolute inset-x-0 bottom-0 h-1 bg-line/60" aria-hidden>
               <span
                 className="kc-drain block h-full"
-                style={{ background: CASCADE_COLOR[k.kind], animationDelay: `${k.delayMs + TRAVEL_MS + 150}ms`, "--kc-left": `${k.leftPct}%` } as React.CSSProperties}
+                style={
+                  {
+                    background: CASCADE_COLOR[k.kind],
+                    animationDelay: `${k.delayMs + TRAVEL_MS + 150}ms`,
+                    "--kc-left": `${k.leftPct}%`,
+                  } as React.CSSProperties
+                }
               />
             </span>
           </>

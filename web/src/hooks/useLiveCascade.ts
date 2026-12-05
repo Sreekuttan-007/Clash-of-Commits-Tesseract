@@ -10,7 +10,11 @@ export const SETTLE_MS = 700;
  * Plays a real cascade by itself when its events arrive. Each cascade plays once; if later events
  * of the same transaction arrive in another batch, it plays again in full.
  */
-export function useLiveCascade(entries: ActivityEntry[] | undefined, ecosystem: Ecosystem | undefined, play: (cascade: Cascade) => void): void {
+export function useLiveCascade(
+  entries: ActivityEntry[] | undefined,
+  ecosystem: Ecosystem | undefined,
+  play: (cascade: Cascade) => void,
+): void {
   const played = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!ecosystem) return;

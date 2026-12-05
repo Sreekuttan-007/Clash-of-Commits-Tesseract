@@ -13,7 +13,14 @@ const testDeployment: Deployment = {
   relayerUrl: "http://relayer.test",
   demoMode: true,
   accounts: [{ label: "Contributor", address: "0x976EA74026E726554dB657fA54763abd0C3a0aa9" }],
-  registry: A, vault: A, trampoline: A, adapter: A, engine: A, releaseSeverityCondition: A, maintainerApprovalCondition: A, blastRadius: A,
+  registry: A,
+  vault: A,
+  trampoline: A,
+  adapter: A,
+  engine: A,
+  releaseSeverityCondition: A,
+  maintainerApprovalCondition: A,
+  blastRadius: A,
 };
 
 /** Renders inside the providers components expect: a fresh query cache and a deployment. */

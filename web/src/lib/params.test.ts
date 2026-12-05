@@ -41,7 +41,12 @@ describe("buildCreateParams", () => {
   });
 
   it("builds a cascade with the parent id as the source and no condition", () => {
-    const result = buildCreateParams(form({ trigger: TriggerKind.CommitmentExecuted, parentId: "3" }), projects, CONDITION, NOW);
+    const result = buildCreateParams(
+      form({ trigger: TriggerKind.CommitmentExecuted, parentId: "3" }),
+      projects,
+      CONDITION,
+      NOW,
+    );
     if (!result.ok) throw new Error(result.problem);
     expect(result.params.source).toBe(`0x${"00".repeat(31)}03`);
     expect(result.params.condition).toBe(ZERO_ADDRESS);
@@ -56,7 +61,12 @@ describe("buildCreateParams", () => {
   });
 
   it("allows a patch bounty to start with no escrow of its own", () => {
-    const result = buildCreateParams(form({ action: ActionKind.PatchBounty, eventKind: EventKind.Advisory, amount: "", reward: "0.12" }), projects, CONDITION, NOW);
+    const result = buildCreateParams(
+      form({ action: ActionKind.PatchBounty, eventKind: EventKind.Advisory, amount: "", reward: "0.12" }),
+      projects,
+      CONDITION,
+      NOW,
+    );
     if (!result.ok) throw new Error(result.problem);
     expect(result.value).toBe(0n);
     expect(result.params.reward).toBe(12n * 10n ** 16n);
@@ -69,8 +79,16 @@ describe("buildCreateParams", () => {
     ["negative amount", form({ amount: "-1" }), /amount greater than zero/i],
     ["past expiry", form({ expiryDate: "2020-01-01" }), /future/i],
     ["cascade without parent", form({ trigger: TriggerKind.CommitmentExecuted }), /commitment to follow/i],
-    ["patch bounty on a release", form({ action: ActionKind.PatchBounty, eventKind: EventKind.Release }), /security advisory/i],
-    ["escrow above the reward", form({ action: ActionKind.PatchBounty, eventKind: EventKind.Advisory, amount: "1", reward: "0.5" }), /cannot exceed/i],
+    [
+      "patch bounty on a release",
+      form({ action: ActionKind.PatchBounty, eventKind: EventKind.Release }),
+      /security advisory/i,
+    ],
+    [
+      "escrow above the reward",
+      form({ action: ActionKind.PatchBounty, eventKind: EventKind.Advisory, amount: "1", reward: "0.5" }),
+      /cannot exceed/i,
+    ],
   ])("explains the problem: %s", (_name, input, message) => {
     const result = buildCreateParams(input, projects, CONDITION, NOW);
     expect(result.ok).toBe(false);

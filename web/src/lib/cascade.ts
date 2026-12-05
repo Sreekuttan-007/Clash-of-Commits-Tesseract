@@ -55,7 +55,12 @@ const EVENT_KIND: Record<string, CascadeKind> = {
 type Draft = Omit<CascadeStep, "parentId" | "projectId">;
 
 /** Attaches project and parent from chain state, drops steps for commitments it does not know. */
-function finish(drafts: Draft[], eco: Ecosystem, sourceProjectId: Hex | undefined, mode: Cascade["mode"]): Cascade | null {
+function finish(
+  drafts: Draft[],
+  eco: Ecosystem,
+  sourceProjectId: Hex | undefined,
+  mode: Cascade["mode"],
+): Cascade | null {
   const byId = new Map(eco.commitments.map((c) => [c.id, c]));
   const known = drafts.filter((d) => byId.has(d.commitmentId));
   if (known.length === 0) return null;
@@ -75,7 +80,11 @@ function finish(drafts: Draft[], eco: Ecosystem, sourceProjectId: Hex | undefine
 }
 
 /** The dry run: what the contract says an upstream event would do, in order. */
-export function cascadeFromPreview(steps: readonly PreviewStep[], eco: Ecosystem, sourceProjectId: Hex): Cascade | null {
+export function cascadeFromPreview(
+  steps: readonly PreviewStep[],
+  eco: Ecosystem,
+  sourceProjectId: Hex,
+): Cascade | null {
   const drafts = steps.map((s): Draft => ({
     commitmentId: Number(s.id),
     depth: s.depth,
@@ -89,13 +98,24 @@ export function cascadeFromPreview(steps: readonly PreviewStep[], eco: Ecosystem
  * The real thing: lifecycle events that arrived in the last `windowMs`, from the most recent
  * transaction, oldest first. Events loaded with the page (no `seenAt`) never replay.
  */
-export function cascadeFromActivity(entries: readonly ActivityEntry[] | undefined, eco: Ecosystem, now = Date.now(), windowMs = 6_000): Cascade | null {
-  const fresh = (entries ?? []).filter((e) => e.seenAt !== undefined && now - e.seenAt <= windowMs && e.name in EVENT_KIND);
+export function cascadeFromActivity(
+  entries: readonly ActivityEntry[] | undefined,
+  eco: Ecosystem,
+  now = Date.now(),
+  windowMs = 6_000,
+): Cascade | null {
+  const fresh = (entries ?? []).filter(
+    (e) => e.seenAt !== undefined && now - e.seenAt <= windowMs && e.name in EVENT_KIND,
+  );
   if (fresh.length === 0) return null;
-  const latest = fresh.reduce((a, b) => (b.blockNumber > a.blockNumber || (b.blockNumber === a.blockNumber && b.logIndex > a.logIndex) ? b : a));
+  const latest = fresh.reduce((a, b) =>
+    b.blockNumber > a.blockNumber || (b.blockNumber === a.blockNumber && b.logIndex > a.logIndex) ? b : a,
+  );
   const ordered = fresh
     .filter((e) => e.txHash === latest.txHash)
-    .sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1));
+    .sort((a, b) =>
+      a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1,
+    );
 
   const byId = new Map(eco.commitments.map((c) => [c.id, c]));
   let depth = 0;

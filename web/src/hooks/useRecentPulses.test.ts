@@ -4,7 +4,14 @@ import type { ActivityEntry } from "./activity";
 import { useRecentPulses } from "./useRecentPulses";
 
 const fired = (id: number, seenAt: number): ActivityEntry => ({
-  id: `0x1-${id}`, name: "CommitmentTriggered", args: { id: BigInt(id), depth: 0 }, txHash: "0x1", blockNumber: 1n, logIndex: id, timestamp: 0, seenAt,
+  id: `0x1-${id}`,
+  name: "CommitmentTriggered",
+  args: { id: BigInt(id), depth: 0 },
+  txHash: "0x1",
+  blockNumber: 1n,
+  logIndex: id,
+  timestamp: 0,
+  seenAt,
 });
 
 beforeEach(() => {

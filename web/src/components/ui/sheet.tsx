@@ -28,7 +28,10 @@ export function Sheet({
                 {description ?? title}
               </Dialog.Description>
             </div>
-            <Dialog.Close className="rounded-md p-2 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Close panel">
+            <Dialog.Close
+              className="rounded-md p-2 text-muted hover:bg-surface-2 hover:text-fg"
+              aria-label="Close panel"
+            >
               <X className="h-4 w-4" aria-hidden />
             </Dialog.Close>
           </div>

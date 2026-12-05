@@ -4,9 +4,9 @@ import type { Abi, Hex } from "viem";
 import { useAccount, usePublicClient, useWriteContract } from "wagmi";
 import { explainError } from "@/lib/errors";
 
-type TxState = "signing" | "pending" | "confirmed" | "failed";
+export type TxState = "signing" | "pending" | "confirmed" | "failed";
 
-interface TxRecord {
+export interface TxRecord {
   id: number;
   label: string;
   state: TxState;
@@ -83,7 +83,10 @@ export function TxProvider({ children }: { children: ReactNode }) {
   );
 
   const dismiss = useCallback((id: number) => setTxs((all) => all.filter((tx) => tx.id !== id)), []);
-  const value = useMemo(() => ({ txs, announcement, run, notify: setAnnouncement, dismiss }), [txs, announcement, run, dismiss]);
+  const value = useMemo(
+    () => ({ txs, announcement, run, notify: setAnnouncement, dismiss }),
+    [txs, announcement, run, dismiss],
+  );
   return <TxContext.Provider value={value}>{children}</TxContext.Provider>;
 }
 

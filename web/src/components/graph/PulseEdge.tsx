@@ -26,10 +26,19 @@ const STAGGER_S = 0.14;
  * child. More particles and a thicker trail mean more ETH. Reduced-motion users get a static glow.
  */
 export function PulseEdge(props: EdgeProps) {
-  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, label, labelStyle, labelBgStyle } = props;
+  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, label, labelStyle, labelBgStyle } =
+    props;
   const data = (props.data ?? {}) as PulseEdgeData & { particles?: EdgeParticles };
   const reduce = usePrefersReducedMotion();
-  const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 14 });
+  const [path, labelX, labelY] = getSmoothStepPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+    borderRadius: 14,
+  });
   const p = data.particles;
   const pulsing = data.pulseKey !== undefined;
 
@@ -52,7 +61,13 @@ export function PulseEdge(props: EdgeProps) {
       {pulsing && !reduce && !p ? (
         <circle key={data.pulseKey} r={6} style={{ fill: "var(--color-amber)" }} opacity={0}>
           <animateMotion dur="0.9s" begin={`${(data.delayMs ?? 0) / 1000}s`} fill="freeze" path={path} />
-          <animate attributeName="opacity" values="0;1;1;0" dur="0.9s" begin={`${(data.delayMs ?? 0) / 1000}s`} fill="freeze" />
+          <animate
+            attributeName="opacity"
+            values="0;1;1;0"
+            dur="0.9s"
+            begin={`${(data.delayMs ?? 0) / 1000}s`}
+            fill="freeze"
+          />
         </circle>
       ) : null}
     </>
@@ -78,16 +93,56 @@ function Burst({ path, particles: p, reduce }: { path: string; particles: EdgePa
   return (
     <g ref={group} aria-hidden>
       {/* The trail lights up as the burst passes and stays lit for the rest of the cascade. */}
-      <path d={path} fill="none" stroke={p.color} strokeWidth={p.width} strokeLinecap="round" opacity={reduce ? 0.6 : 0} style={{ filter: `drop-shadow(0 0 4px ${p.color})` }}>
-        {!reduce && <animate attributeName="opacity" values={p.fadeOut ? "0;0.9;0" : "0;0.85;0.55"} dur={`${travel + (p.fadeOut ? 0.9 : 0.3)}s`} begin="indefinite" fill="freeze" data-delay={p.delayMs} />}
+      <path
+        d={path}
+        fill="none"
+        stroke={p.color}
+        strokeWidth={p.width}
+        strokeLinecap="round"
+        opacity={reduce ? 0.6 : 0}
+        style={{ filter: `drop-shadow(0 0 4px ${p.color})` }}
+      >
+        {!reduce && (
+          <animate
+            attributeName="opacity"
+            values={p.fadeOut ? "0;0.9;0" : "0;0.85;0.55"}
+            dur={`${travel + (p.fadeOut ? 0.9 : 0.3)}s`}
+            begin="indefinite"
+            fill="freeze"
+            data-delay={p.delayMs}
+          />
+        )}
       </path>
       {!reduce &&
         Array.from({ length: p.count }, (_, i) => {
           const delay = p.delayMs + i * STAGGER_S * 1000;
           return (
-            <circle key={i} r={p.width * 0.9 + (i === 0 ? 1.5 : 0)} fill={p.color} opacity={0} style={{ filter: `drop-shadow(0 0 6px ${p.color})` }}>
-              <animateMotion dur={`${travel}s`} begin="indefinite" fill="freeze" path={path} keyPoints={p.reverse ? "1;0" : "0;1"} keyTimes="0;1" calcMode="spline" keySplines="0.4 0 0.2 1" data-delay={delay} />
-              <animate attributeName="opacity" values="0;1;1;0" dur={`${travel}s`} begin="indefinite" fill="freeze" data-delay={delay} />
+            <circle
+              key={i}
+              r={p.width * 0.9 + (i === 0 ? 1.5 : 0)}
+              fill={p.color}
+              opacity={0}
+              style={{ filter: `drop-shadow(0 0 6px ${p.color})` }}
+            >
+              <animateMotion
+                dur={`${travel}s`}
+                begin="indefinite"
+                fill="freeze"
+                path={path}
+                keyPoints={p.reverse ? "1;0" : "0;1"}
+                keyTimes="0;1"
+                calcMode="spline"
+                keySplines="0.4 0 0.2 1"
+                data-delay={delay}
+              />
+              <animate
+                attributeName="opacity"
+                values="0;1;1;0"
+                dur={`${travel}s`}
+                begin="indefinite"
+                fill="freeze"
+                data-delay={delay}
+              />
             </circle>
           );
         })}

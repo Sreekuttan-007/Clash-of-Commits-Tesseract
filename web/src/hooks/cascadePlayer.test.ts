@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { Cascade, CascadeStep } from "@/lib/cascade";
 import { LEVEL_GAP_MS, MAX_PLAYBACK_MS, TAIL_MS, scheduleCascade } from "./cascadePlayer";
 
-const step = (commitmentId: number, depth: number): CascadeStep => ({ commitmentId, depth, parentId: null, kind: "paid", amountWei: 1n, projectId: "0xaa" });
+const step = (commitmentId: number, depth: number): CascadeStep => ({
+  commitmentId,
+  depth,
+  parentId: null,
+  kind: "paid",
+  amountWei: 1n,
+  projectId: "0xaa",
+});
 const cascade = (steps: CascadeStep[]): Cascade => ({ sourceProjectId: "0xaa", steps, totalWei: 0n, mode: "preview" });
 
 describe("scheduleCascade", () => {

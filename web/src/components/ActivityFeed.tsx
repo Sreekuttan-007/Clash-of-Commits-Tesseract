@@ -14,8 +14,14 @@ function TxLink({ hash }: { hash: `0x${string}` }) {
   const url = explorerTxUrl(explorerUrl, hash);
   if (url) {
     return (
-      <a href={url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 font-mono text-xs text-cyan underline underline-offset-2">
-        {shortHash(hash)} <ExternalLink className="h-3 w-3" aria-hidden /> <span className="sr-only">view transaction on the block explorer</span>
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer noopener"
+        className="inline-flex items-center gap-1 font-mono text-xs text-cyan underline underline-offset-2"
+      >
+        {shortHash(hash)} <ExternalLink className="h-3 w-3" aria-hidden />{" "}
+        <span className="sr-only">view transaction on the block explorer</span>
       </a>
     );
   }
@@ -34,7 +40,8 @@ function TxLink({ hash }: { hash: `0x${string}` }) {
     >
       {/* Visible text stays part of the accessible name (WCAG 2.5.3). */}
       <span className="sr-only">Copy transaction hash </span>
-      {shortHash(hash)} {copied ? <Check className="h-3 w-3 text-ok" aria-hidden /> : <Copy className="h-3 w-3" aria-hidden />}
+      {shortHash(hash)}{" "}
+      {copied ? <Check className="h-3 w-3 text-ok" aria-hidden /> : <Copy className="h-3 w-3" aria-hidden />}
       {copied && <span className="sr-only">, copied</span>}
     </button>
   );
@@ -50,9 +57,24 @@ function useNow(intervalMs = 5_000): number {
   return now;
 }
 
-const TONE_TEXT = { neutral: "text-muted", cyan: "text-cyan", amber: "text-amber", ok: "text-ok", bad: "text-bad", violet: "text-violet" } as const;
+const TONE_TEXT = {
+  neutral: "text-muted",
+  cyan: "text-cyan",
+  amber: "text-amber",
+  ok: "text-ok",
+  bad: "text-bad",
+  violet: "text-violet",
+} as const;
 
-export function ActivityFeed({ entries, limit = 40, compact = false }: { entries: ActivityEntry[] | undefined; limit?: number; compact?: boolean }) {
+export function ActivityFeed({
+  entries,
+  limit = 40,
+  compact = false,
+}: {
+  entries: ActivityEntry[] | undefined;
+  limit?: number;
+  compact?: boolean;
+}) {
   const now = useNow();
   const { accounts } = useDeployment();
   const label = (address: `0x${string}`) =>
@@ -81,7 +103,9 @@ export function ActivityFeed({ entries, limit = 40, compact = false }: { entries
               <div className="min-w-0 flex-1">
                 <p>{d.text}</p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted">
-                  <time dateTime={new Date(entry.timestamp * 1000).toISOString()}>{relativeTime(entry.timestamp, now)}</time>
+                  <time dateTime={new Date(entry.timestamp * 1000).toISOString()}>
+                    {relativeTime(entry.timestamp, now)}
+                  </time>
                   <TxLink hash={entry.txHash} />
                 </p>
               </div>

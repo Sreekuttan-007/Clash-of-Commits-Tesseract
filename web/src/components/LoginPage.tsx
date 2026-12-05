@@ -1,13 +1,10 @@
-import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { ArrowRight, Check, FlaskConical, GitBranch, ShieldCheck, Wallet, Zap } from "lucide-react";
+import { Check, GitBranch, ShieldCheck, Zap } from "lucide-react";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useConnect } from "wagmi";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useDeployment } from "@/hooks/deployment";
-import { TYPED_ADDRESS_KEY } from "@/components/WalletMismatch";
+import { AddressField, ConnectWalletButton, DemoSignIn } from "@/components/login/SignInControls";
 import { useAddressChain } from "@/hooks/useAddressChain";
-import { ADDRESS_HEX_LENGTH } from "@/lib/chainProgress";
-import { shortAddress } from "@/lib/format";
 import { useIdle } from "@/lib/idle";
 import { usePrefersReducedMotion } from "@/lib/motion";
 
@@ -25,6 +22,10 @@ function hasWebGL(): boolean {
   }
 }
 
+/** Fewer blocks on small screens, where the brand panel is short. */
+const LARGE_SCREEN_PX = 1024;
+const BLOCKS_SMALL_SCREEN = 14;
+const BLOCKS_LARGE_SCREEN = 28;
 
 const POINTS = [
   { icon: GitBranch, text: "Funding that follows your dependency graph" },
@@ -41,10 +42,10 @@ export function LoginPage() {
   const webgl = useMemo(hasWebGL, []);
   // The 3D scene is decoration: fetch it only once the sign-in form is up and the browser is idle.
   const idle = useIdle();
-  const total = useMemo(() => (window.innerWidth < 1024 ? 14 : 28), []);
+  const total = useMemo(() => (window.innerWidth < LARGE_SCREEN_PX ? BLOCKS_SMALL_SCREEN : BLOCKS_LARGE_SCREEN), []);
 
   const chain = useAddressChain(total, reduced);
-  const { address, valid, shown, pulseKey, ready, hex, showError } = chain;
+  const { shown, pulseKey, ready } = chain;
   const [demoPending, setDemoPending] = useState(false);
 
   // The demo wallet plays the same assembly with its address, then signs in.
@@ -65,7 +66,10 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Brand side: 60% of the screen. */}
-      <section className="hero relative isolate flex flex-col justify-between overflow-hidden px-8 py-8 text-white sm:px-12 lg:w-3/5 lg:py-12" aria-label="About Kascade">
+      <section
+        className="hero relative isolate flex flex-col justify-between overflow-hidden px-8 py-8 text-white sm:px-12 lg:w-3/5 lg:py-12"
+        aria-label="About Kascade"
+      >
         {webgl && idle && (
           <div className="absolute inset-0 -z-10">
             <Suspense fallback={null}>
@@ -99,7 +103,9 @@ export function LoginPage() {
         </div>
 
         <div className="flex items-end justify-between gap-4">
-          <p className="hidden text-xs text-white/55 lg:block">Escrow and payouts run on Ethereum smart contracts. Events are signed with EIP-712.</p>
+          <p className="hidden text-xs text-white/55 lg:block">
+            Escrow and payouts run on Ethereum smart contracts. Events are signed with EIP-712.
+          </p>
           <p
             className={`inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`}
             aria-hidden={!ready}
@@ -118,84 +124,19 @@ export function LoginPage() {
         <div className="w-full max-w-sm">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan">Welcome</p>
           <h2 className="mt-2 font-display text-3xl font-bold tracking-tight">Sign in to Kascade</h2>
-          <p className="mt-2 text-sm text-muted">Connect a wallet to fund commitments, claim bounties and approve fixes.</p>
+          <p className="mt-2 text-sm text-muted">
+            Connect a wallet to fund commitments, claim bounties and approve fixes.
+          </p>
 
           <div className="panel mt-8 space-y-3 p-5">
-            <div>
-              <label htmlFor="wallet-address" className="mb-1.5 block text-xs font-semibold text-fg">
-                Wallet address
-              </label>
-              <input
-                id="wallet-address"
-                value={address}
-                onChange={(e) => chain.type(e.target.value)}
-                onPaste={chain.paste}
-                onBlur={chain.blur}
-                placeholder="0x…"
-                spellCheck={false}
-                autoComplete="off"
-                aria-invalid={showError}
-                aria-describedby="wallet-address-hint"
-                className={`h-11 w-full rounded-xl border bg-bg px-3.5 font-mono text-sm text-fg placeholder:text-muted/70 ${showError ? "border-bad" : "border-line"}`}
-              />
-              <p id="wallet-address-hint" className={`mt-1.5 text-xs ${showError ? "text-bad" : "text-muted"}`} aria-live="polite">
-                {showError
-                  ? "That is not a valid Ethereum address."
-                  : ready
-                    ? "Chain linked. Connect this wallet to continue."
-                    : hex > 0
-                      ? `${hex} of ${ADDRESS_HEX_LENGTH} characters linked`
-                      : "Optional. Type or paste your address to link the chain."}
-              </p>
-            </div>
-
-            <ConnectButton.Custom>
-              {({ openConnectModal, mounted }) => (
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      if (valid) sessionStorage.setItem(TYPED_ADDRESS_KEY, address.trim());
-                      else sessionStorage.removeItem(TYPED_ADDRESS_KEY);
-                    } catch {
-                      // storage blocked: no mismatch warning, sign-in still works
-                    }
-                    openConnectModal();
-                  }}
-                  // Always available: typing an address is optional and only plays the animation.
-                  disabled={!mounted}
-                  className={`flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-cyan text-sm font-semibold text-bg shadow-sm transition-all hover:bg-cyan/90 disabled:opacity-45 ${ready ? "ring-4 ring-cyan/25" : ""}`}
-                >
-                  <Wallet className="h-4 w-4" aria-hidden />
-                  {ready ? `Connect ${shortAddress(address.trim() as `0x${string}`)}` : "Connect wallet"}
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </button>
-              )}
-            </ConnectButton.Custom>
-
-            {demoMode && dev && (
-              <>
-                <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
-                  <span className="h-px flex-1 bg-line" />
-                  or
-                  <span className="h-px flex-1 bg-line" />
-                </div>
-                <button
-                  type="button"
-                  onClick={startDemo}
-                  disabled={isPending || demoPending}
-                  className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-surface text-sm font-semibold text-fg transition-colors hover:bg-surface-2 disabled:opacity-50"
-                >
-                  <FlaskConical className="h-4 w-4 text-cyan" aria-hidden />
-                  {isPending || demoPending ? "Linking the chain…" : "Continue with demo wallet"}
-                </button>
-                <p className="text-center text-xs text-muted">Local chain only. Switch personas inside the app.</p>
-              </>
-            )}
+            <AddressField chain={chain} />
+            <ConnectWalletButton chain={chain} />
+            {demoMode && dev && <DemoSignIn busy={isPending || demoPending} onStart={startDemo} />}
           </div>
 
           <p className="mt-6 text-xs leading-relaxed text-muted">
-            Kascade never asks for a password or seed phrase. Your wallet signs each action, and you can review it before it is sent.
+            Kascade never asks for a password or seed phrase. Your wallet signs each action, and you can review it
+            before it is sent.
           </p>
         </div>
       </main>

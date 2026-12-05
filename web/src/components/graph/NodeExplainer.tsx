@@ -5,7 +5,15 @@ import type { Ecosystem } from "@/lib/domain";
 import { fetchExplanation, nodeFacts } from "@/lib/explain";
 
 /** A speech bubble over the graph: the AI helper's short take on the clicked node. */
-export function NodeExplainer({ ecosystem, nodeId, onClose }: { ecosystem: Ecosystem; nodeId: string; onClose: () => void }) {
+export function NodeExplainer({
+  ecosystem,
+  nodeId,
+  onClose,
+}: {
+  ecosystem: Ecosystem;
+  nodeId: string;
+  onClose: () => void;
+}) {
   const { relayerUrl } = useDeployment();
   const facts = nodeFacts(ecosystem, nodeId);
   const { data, isPending } = useQuery({
@@ -15,7 +23,10 @@ export function NodeExplainer({ ecosystem, nodeId, onClose }: { ecosystem: Ecosy
     gcTime: 0,
     queryFn: async ({ signal }) => {
       // Hold the thinking bubble briefly so it reads as an answer arriving, even when the summary is instant.
-      const [ai] = await Promise.all([fetchExplanation(relayerUrl, facts!, signal), new Promise((r) => setTimeout(r, 1_000))]);
+      const [ai] = await Promise.all([
+        fetchExplanation(relayerUrl, facts!, signal),
+        new Promise((r) => setTimeout(r, 1_000)),
+      ]);
       return { ai };
     },
   });
@@ -31,14 +42,23 @@ export function NodeExplainer({ ecosystem, nodeId, onClose }: { ecosystem: Ecosy
         <div className="mb-1 flex items-center gap-2 text-xs font-medium text-cyan">
           <Sparkles className="h-3.5 w-3.5" aria-hidden />
           {isPending ? "Thinking" : data?.ai ? "AI helper" : "Summary"}
-          <button type="button" onClick={onClose} className="ml-auto rounded-full p-1 text-muted hover:text-fg" aria-label="Close explanation">
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto rounded-full p-1 text-muted hover:text-fg"
+            aria-label="Close explanation"
+          >
             <X className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
         {isPending ? (
           <p className="flex gap-1.5 py-1.5" aria-label="Loading">
             {[0, 1, 2].map((i) => (
-              <span key={i} className="h-2 w-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 120}ms` }} />
+              <span
+                key={i}
+                className="h-2 w-2 animate-bounce rounded-full bg-muted"
+                style={{ animationDelay: `${i * 120}ms` }}
+              />
             ))}
           </p>
         ) : (

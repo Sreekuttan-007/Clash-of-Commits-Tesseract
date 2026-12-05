@@ -5,7 +5,21 @@ import { formatEth } from "@/lib/format";
 
 const LIVE = new Set<number>([Status.PendingApproval, Status.Open, Status.Triggered, Status.Submitted, Status.Paused]);
 
-function Stat({ icon: Icon, label, value, unit, note, chip }: { icon: LucideIcon; label: string; value: string; unit?: string; note: string; chip: string }) {
+function Stat({
+  icon: Icon,
+  label,
+  value,
+  unit,
+  note,
+  chip,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  unit?: string;
+  note: string;
+  chip: string;
+}) {
   // A <dl> group may hold only <dt>/<dd>, so the icon lives inside the term, positioned in the corner.
   return (
     <div className="panel relative flex flex-col px-4 py-3.5">
@@ -43,10 +57,36 @@ export function StatsStrip({ ecosystem }: { ecosystem: Ecosystem | undefined }) 
 
   return (
     <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <Stat icon={Coins} label="In escrow" value={formatEth(escrowed)} unit="ETH" note="Locked until a trigger fires" chip="bg-cyan/10 text-cyan" />
-      <Stat icon={CheckCircle2} label="Paid out" value={formatEth(paid)} unit="ETH" note={`${executed.length} commitment${executed.length === 1 ? "" : "s"} settled`} chip="bg-ok/10 text-ok" />
-      <Stat icon={GitBranch} label="Live" value={String(live)} note={`${commitments.length} total on chain`} chip="bg-amber/10 text-amber" />
-      <Stat icon={Layers} label="Projects" value={String(projects.length)} note={`${dependencies.length} dependency links`} chip="bg-violet/10 text-violet" />
+      <Stat
+        icon={Coins}
+        label="In escrow"
+        value={formatEth(escrowed)}
+        unit="ETH"
+        note="Locked until a trigger fires"
+        chip="bg-cyan/10 text-cyan"
+      />
+      <Stat
+        icon={CheckCircle2}
+        label="Paid out"
+        value={formatEth(paid)}
+        unit="ETH"
+        note={`${executed.length} commitment${executed.length === 1 ? "" : "s"} settled`}
+        chip="bg-ok/10 text-ok"
+      />
+      <Stat
+        icon={GitBranch}
+        label="Live"
+        value={String(live)}
+        note={`${commitments.length} total on chain`}
+        chip="bg-amber/10 text-amber"
+      />
+      <Stat
+        icon={Layers}
+        label="Projects"
+        value={String(projects.length)}
+        note={`${dependencies.length} dependency links`}
+        chip="bg-violet/10 text-violet"
+      />
     </dl>
   );
 }

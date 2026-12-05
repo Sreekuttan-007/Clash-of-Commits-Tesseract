@@ -35,6 +35,104 @@ const ROUNDED = new RoundedBoxGeometry(0.3, 0.3, 0.3, 3, 0.06);
 
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
+/** Blocks ease toward their target at this rate (about 400 ms to settle); long frames are capped. */
+const SETTLE_RATE = 9;
+const MAX_FRAME_SECONDS = 0.1;
+/** Idle float of a scattered block: amplitude and speed on each axis. */
+const FLOAT = { x: 0.15, y: 0.2, speedX: 0.6, speedY: 0.5 };
+/** A link starts drawing once both of its blocks are 55% of the way into the chain. */
+const LINK_START = 0.55;
+const LINK_SPAN = 1 - LINK_START;
+const LINE_OPACITY = { base: 0.55, glow: 0.45 };
+/** Linked blocks shrink slightly and swell with the pulse. */
+const SCALE = { scattered: 0.9, linkedShrink: 0.15, pulseSwell: 0.2 };
+
+interface Layout {
+  scatter: { position: THREE.Vector3; rotation: THREE.Euler; phase: number; spin: number }[];
+  chain: THREE.Vector3[];
+}
+
+/** Scratch objects reused every frame, so the animation allocates nothing while it runs. */
+const scratch = { offset: new THREE.Vector3(), end: new THREE.Vector3() };
+
+/** Moves each block between its scattered spot and its chain slot, and colours it coral to mint. */
+function updateBlocks(
+  m: THREE.InstancedMesh,
+  frame: { time: number; step: number; glow: number },
+  ctx: {
+    linked: number;
+    total: number;
+    reduced: boolean;
+    layout: Layout;
+    blend: Float32Array;
+    current: THREE.Vector3[];
+    dummy: THREE.Object3D;
+    colour: THREE.Color;
+  },
+): void {
+  const { time, step, glow } = frame;
+  const { linked, total, reduced, layout, blend, current, dummy, colour } = ctx;
+  for (let i = 0; i < total; i++) {
+    const target = i < linked ? 1 : 0;
+    const b = reduced ? target : blend[i]! + (target - blend[i]!) * step;
+    blend[i] = b;
+    const k = easeOutCubic(b);
+    const s = layout.scatter[i]!;
+    const float = reduced ? 0 : 1 - k;
+
+    scratch.offset.set(
+      Math.sin(time * FLOAT.speedX + s.phase) * FLOAT.x * float,
+      Math.cos(time * FLOAT.speedY + s.phase) * FLOAT.y * float,
+      0,
+    );
+    current[i]!.copy(s.position).add(scratch.offset).lerp(layout.chain[i]!, k);
+    dummy.position.copy(current[i]!);
+    dummy.rotation.set(
+      (s.rotation.x + time * s.spin * float) * (1 - k),
+      (s.rotation.y + time * s.spin * float) * (1 - k) + k * Math.PI * 0.25,
+      0,
+    );
+    dummy.scale.setScalar(SCALE.scattered - k * SCALE.linkedShrink + glow * SCALE.pulseSwell * k);
+    dummy.updateMatrix();
+    m.setMatrixAt(i, dummy.matrix);
+    colour.copy(SCATTERED).lerp(LINKED, k);
+    m.setColorAt(i, colour);
+  }
+  m.instanceMatrix.needsUpdate = true;
+  if (m.instanceColor) m.instanceColor.needsUpdate = true;
+}
+
+/** Draws each link from block i toward block i+1 once both have arrived. */
+function updateLinks(positions: Float32Array, blend: Float32Array, current: THREE.Vector3[], total: number): void {
+  for (let i = 0; i < total - 1; i++) {
+    const draw = Math.min(1, Math.max(0, (Math.min(blend[i]!, blend[i + 1]!) - LINK_START) / LINK_SPAN));
+    const a = current[i]!;
+    const end = scratch.end.copy(a).lerp(current[i + 1]!, draw);
+    const o = i * 6;
+    positions[o] = a.x;
+    positions[o + 1] = a.y;
+    positions[o + 2] = a.z;
+    positions[o + 3] = end.x;
+    positions[o + 4] = end.y;
+    positions[o + 5] = end.z;
+  }
+}
+
+/** The light pulse travels the finished chain once; hidden otherwise and with reduced motion. */
+function updatePulse(
+  orb: THREE.Mesh,
+  progress: number,
+  current: THREE.Vector3[],
+  total: number,
+  reduced: boolean,
+): void {
+  orb.visible = progress < 1 && !reduced;
+  if (!orb.visible) return;
+  const along = progress * (total - 1);
+  const i = Math.min(Math.floor(along), total - 2);
+  orb.position.copy(current[i]!).lerp(current[i + 1]!, along - i);
+}
+
 function Blocks({ linked, total, pulseKey, reduced }: BlockSceneProps) {
   const { viewport, invalidate } = useThree();
   const mesh = useRef<THREE.InstancedMesh>(null);
@@ -75,68 +173,37 @@ function Blocks({ linked, total, pulseKey, reduced }: BlockSceneProps) {
     const m = mesh.current;
     if (!m) return;
     const time = state.clock.elapsedTime;
-    const step = 1 - Math.exp(-Math.min(delta, 0.1) * 9); // about 400ms to settle
-    let glow = 0;
+    const step = 1 - Math.exp(-Math.min(delta, MAX_FRAME_SECONDS) * SETTLE_RATE);
 
     if (pulseStart.current === -1) pulseStart.current = time;
     const pulseProgress = pulseStart.current === null ? 1 : (time - pulseStart.current) / PULSE_SECONDS;
-    if (pulseProgress < 1) glow = Math.sin(pulseProgress * Math.PI);
+    const glow = pulseProgress < 1 ? Math.sin(pulseProgress * Math.PI) : 0;
 
-    for (let i = 0; i < total; i++) {
-      const target = i < linked ? 1 : 0;
-      const b = reduced ? target : blend.current[i]! + (target - blend.current[i]!) * step;
-      blend.current[i] = b;
-      const k = easeOutCubic(b);
-      const s = layout.scatter[i]!;
-      const float = reduced ? 0 : 1 - k;
-
-      current[i]!
-        .copy(s.position)
-        .add(new THREE.Vector3(Math.sin(time * 0.6 + s.phase) * 0.15 * float, Math.cos(time * 0.5 + s.phase) * 0.2 * float, 0))
-        .lerp(layout.chain[i]!, k);
-      dummy.position.copy(current[i]!);
-      dummy.rotation.set(
-        (s.rotation.x + time * s.spin * float) * (1 - k),
-        (s.rotation.y + time * s.spin * float) * (1 - k) + k * Math.PI * 0.25,
-        0,
-      );
-      dummy.scale.setScalar(0.9 - k * 0.15 + glow * 0.2 * k);
-      dummy.updateMatrix();
-      m.setMatrixAt(i, dummy.matrix);
-      colour.copy(SCATTERED).lerp(LINKED, k);
-      m.setColorAt(i, colour);
-    }
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-
-    // A link draws on from block i to block i+1 once both have arrived.
-    for (let i = 0; i < total - 1; i++) {
-      const draw = Math.min(1, Math.max(0, (Math.min(blend.current[i]!, blend.current[i + 1]!) - 0.55) / 0.45));
-      const a = current[i]!;
-      const end = a.clone().lerp(current[i + 1]!, draw);
-      positions.set([a.x, a.y, a.z, end.x, end.y, end.z], i * 6);
-    }
+    updateBlocks(
+      m,
+      { time, step, glow },
+      { linked, total, reduced, layout, blend: blend.current, current, dummy, colour },
+    );
+    updateLinks(positions, blend.current, current, total);
     if (lines.current) {
       const attr = lines.current.geometry.getAttribute("position") as THREE.BufferAttribute;
       attr.needsUpdate = true;
-      (lines.current.material as THREE.LineBasicMaterial).opacity = 0.55 + glow * 0.45;
+      (lines.current.material as THREE.LineBasicMaterial).opacity = LINE_OPACITY.base + glow * LINE_OPACITY.glow;
     }
-
-    // The light pulse travels the finished chain once.
-    if (pulse.current) {
-      pulse.current.visible = pulseProgress < 1 && !reduced;
-      if (pulse.current.visible) {
-        const along = pulseProgress * (total - 1);
-        const i = Math.min(Math.floor(along), total - 2);
-        pulse.current.position.copy(current[i]!).lerp(current[i + 1]!, along - i);
-      }
-    }
+    if (pulse.current) updatePulse(pulse.current, pulseProgress, current, total, reduced);
   });
 
   return (
     <>
       <instancedMesh ref={mesh} args={[ROUNDED, undefined, total]}>
-        <meshPhysicalMaterial roughness={0.22} metalness={0.05} clearcoat={1} clearcoatRoughness={0.15} emissive="#ffffff" emissiveIntensity={0.06} />
+        <meshPhysicalMaterial
+          roughness={0.22}
+          metalness={0.05}
+          clearcoat={1}
+          clearcoatRoughness={0.15}
+          emissive="#ffffff"
+          emissiveIntensity={0.06}
+        />
       </instancedMesh>
       <lineSegments ref={lines}>
         <bufferGeometry>

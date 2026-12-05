@@ -19,7 +19,11 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 2_
 function Providers({ deployment }: { deployment: Deployment }) {
   const config = useMemo(() => createAppConfig(deployment), [deployment]);
   const theme = useTheme();
-  const options = { accentColor: theme === "light" ? "#0b7490" : "#22d3ee", accentColorForeground: theme === "light" ? "#ffffff" : "#0a0f1f", borderRadius: "medium" } as const;
+  const options = {
+    accentColor: theme === "light" ? "#0b7490" : "#22d3ee",
+    accentColorForeground: theme === "light" ? "#ffffff" : "#0a0f1f",
+    borderRadius: "medium",
+  } as const;
   return (
     <WagmiProvider config={config} reconnectOnMount>
       <QueryClientProvider client={queryClient}>
@@ -50,14 +54,19 @@ function Gate() {
       <h1 className="text-3xl font-bold">Kascade</h1>
       {isLoading ? (
         <>
-          <p className="text-muted" role="status">Waiting for the local chain and contracts…</p>
+          <p className="text-muted" role="status">
+            Waiting for the local chain and contracts…
+          </p>
           <Skeleton className="h-24" />
         </>
       ) : (
         <>
-          <p role="alert" className="text-bad">{error?.message}</p>
+          <p role="alert" className="text-bad">
+            {error?.message}
+          </p>
           <p className="text-sm text-muted">
-            Start everything with <code>npm run dev</code>. It launches Anvil, deploys and seeds the contracts, and starts the relayer.
+            Start everything with <code>npm run dev</code>. It launches Anvil, deploys and seeds the contracts, and
+            starts the relayer.
           </p>
           <Button onClick={() => void refetch()}>Try again</Button>
         </>

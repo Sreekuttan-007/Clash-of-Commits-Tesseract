@@ -48,7 +48,10 @@ describe("errors", () => {
   });
 
   it("falls back to the short message, a plain message, or a generic sentence", () => {
-    const other = Object.assign(Object.create(BaseError.prototype) as BaseError, { shortMessage: "RPC down", walk: () => null });
+    const other = Object.assign(Object.create(BaseError.prototype) as BaseError, {
+      shortMessage: "RPC down",
+      walk: () => null,
+    });
     expect(explainError(other)).toBe("RPC down");
     expect(explainError(new Error("boom"))).toBe("boom");
     expect(explainError("??")).toBe("Something went wrong.");

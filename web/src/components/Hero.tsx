@@ -17,7 +17,10 @@ export function Hero({ onCreate, onBounties }: { onCreate: () => void; onBountie
       onPointerMove={followPointer}
     >
       {/* Torch: a soft light that follows the pointer and lights up the grid underneath it. */}
-      <div aria-hidden className="hero-torch pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+      <div
+        aria-hidden
+        className="hero-torch pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+      />
       <div className="relative flex flex-wrap items-center justify-between gap-4">
         <div className="max-w-2xl">
           <span className="inline-flex rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/85">
@@ -27,7 +30,8 @@ export function Hero({ onCreate, onBounties }: { onCreate: () => void; onBountie
             One release falls, and the funding follows.
           </h2>
           <p className="mt-1.5 text-sm text-white/80">
-            Escrowed commitments that pay whoever fixes the fallout when an upstream library breaks, cascading down the dependency graph.
+            Escrowed commitments that pay whoever fixes the fallout when an upstream library breaks, cascading down the
+            dependency graph.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">

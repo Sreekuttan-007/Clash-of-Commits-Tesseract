@@ -26,7 +26,17 @@ export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivEleme
  * A titled block inside a larger surface, separated by a hairline rather than boxed.
  * The sidebar is one panel made of these, not a stack of identical cards.
  */
-export function Section({ title, hint, children, className }: { title: string; hint?: string; children: React.ReactNode; className?: string }) {
+export function Section({
+  title,
+  hint,
+  children,
+  className,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <section className={cn("space-y-3 border-t border-line py-5 first:border-t-0 first:pt-0 last:pb-0", className)}>
       <div>

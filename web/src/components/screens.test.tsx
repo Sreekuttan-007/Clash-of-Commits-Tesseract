@@ -24,7 +24,13 @@ async function violations(container: HTMLElement) {
 
 describe("StatsStrip", () => {
   it("summarises escrow, payouts, live commitments and projects", async () => {
-    const eco = { ...ecosystem, commitments: [...ecosystem.commitments, { ...ecosystem.commitments[0]!, id: 9, status: Status.Executed, amount: 2n * 10n ** 18n, escrow: 0n }] };
+    const eco = {
+      ...ecosystem,
+      commitments: [
+        ...ecosystem.commitments,
+        { ...ecosystem.commitments[0]!, id: 9, status: Status.Executed, amount: 2n * 10n ** 18n, escrow: 0n },
+      ],
+    };
     const { container } = render(<StatsStrip ecosystem={eco} />);
     expect(screen.getByText("In escrow").closest("div")).toHaveTextContent(/ETH/);
     expect(screen.getByText("Paid out").closest("div")).toHaveTextContent("2ETH");
@@ -95,14 +101,25 @@ describe("Sidebar", () => {
 
 describe("ActivityFeed", () => {
   const entry = (name: string, args: Record<string, unknown>, i: number): ActivityEntry => ({
-    id: `0x${i}`, name, args, txHash: `0x${"a".repeat(63)}${i}`, blockNumber: 1n, logIndex: i, timestamp: 1_700_000_000,
+    id: `0x${i}`,
+    name,
+    args,
+    txHash: `0x${"a".repeat(63)}${i}`,
+    blockNumber: 1n,
+    logIndex: i,
+    timestamp: 1_700_000_000,
   });
 
   it("lists readable events newest first, hides bookkeeping, and copies hashes on a local chain", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const { container } = renderWithProviders(
-      <ActivityFeed entries={[entry("SubscriberApproved", { id: 1n, approver: "0x976EA74026E726554dB657fA54763abd0C3a0aa9" }, 1), entry("Deposited", {}, 2)]} />,
+      <ActivityFeed
+        entries={[
+          entry("SubscriberApproved", { id: 1n, approver: "0x976EA74026E726554dB657fA54763abd0C3a0aa9" }, 1),
+          entry("Deposited", {}, 2),
+        ]}
+      />,
     );
     const list = screen.getByRole("list", { name: "Contract events, newest first" });
     expect(list).toHaveTextContent("Subscription #1 approved by Contributor");
@@ -129,7 +146,12 @@ describe("NodeExplainer", () => {
   });
 
   it("thinks for a moment, then shows the AI answer in a live region", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ text: "lib-a is the upstream everyone depends on." })))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ text: "lib-a is the upstream everyone depends on." }))),
+      ),
+    );
     renderWithProviders(<NodeExplainer ecosystem={ecosystem} nodeId={`p:${LIB_A}`} onClose={vi.fn()} />);
     const bubble = screen.getByRole("status");
     expect(bubble).toHaveAttribute("aria-live", "polite");
@@ -142,7 +164,10 @@ describe("NodeExplainer", () => {
   });
 
   it("falls back to the plain facts when the helper is off, and closes", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 503 }))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("{}", { status: 503 }))),
+    );
     const onClose = vi.fn();
     renderWithProviders(<NodeExplainer ecosystem={ecosystem} nodeId={`p:${LIB_A}`} onClose={onClose} />);
     await act(async () => {

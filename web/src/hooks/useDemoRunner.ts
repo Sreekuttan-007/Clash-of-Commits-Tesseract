@@ -8,6 +8,9 @@ import { rememberPr } from "@/lib/pr";
 import { resetDemo, simulateWebhook } from "@/lib/relayer";
 import { devWalletControl } from "@/wallet/devWallet";
 
+/** The deployment has no demo account for a step's persona, so nothing was sent. */
+class MissingPersona extends Error {}
+
 interface RunnerHooks {
   /** Plays the blast radius dry run on the graph. False when there is nothing to play. */
   playPreview: () => boolean;
@@ -34,7 +37,7 @@ export function useDemoRunner({ playPreview, beforeRun, afterReset }: RunnerHook
   /** Switches the demo wallet to a persona and returns its address for the transaction. */
   const actAs = (persona: Persona): Address => {
     const account = accounts.find((a) => a.label === persona)?.address;
-    if (!account) throw new Error(`No demo account named "${persona}".`);
+    if (!account) throw new MissingPersona(`No demo account named "${persona}".`);
     devWalletControl.select(account);
     return account;
   };
@@ -73,7 +76,7 @@ export function useDemoRunner({ playPreview, beforeRun, afterReset }: RunnerHook
       await perform(step);
     } catch (error) {
       // Transactions already report failures in a toast; webhook and persona errors are announced here.
-      if (step.action.kind === "webhook" || step.action.kind === "acknowledge") {
+      if (step.action.kind === "webhook" || error instanceof MissingPersona) {
         tx.notify(error instanceof Error ? error.message : "That step failed.");
       }
     } finally {

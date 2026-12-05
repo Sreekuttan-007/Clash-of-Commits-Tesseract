@@ -24,6 +24,7 @@
     "fmt:check": "forge fmt --check --root contracts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:relayer && npm run test:web && npm run build --prefix web && node scripts/check-bundle.mjs",
     "reconcile": "npm run reconcile --prefix relayer --"
   },
   "devDependencies": {

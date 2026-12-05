@@ -6,13 +6,13 @@ import { silentLogger } from "./logger.js";
 import { createRelayerServer, type ServerOptions } from "./server.js";
 import { DeliveryStore } from "./store.js";
 
-async function serve(demo: ServerOptions["demo"]) {
+async function serve(demo: ServerOptions["demo"], corsOrigin = "*") {
   const store = new DeliveryStore();
   const server: Server = createRelayerServer({
     store,
     log: silentLogger,
     secrets: ["current-secret-0123456789"],
-    corsOrigin: "*",
+    corsOrigin,
     onAccepted: () => undefined,
     demo,
   });
@@ -52,6 +52,29 @@ describe("POST /dev/reset", () => {
       assert.deepEqual(await response.json(), { ok: true });
       assert.equal(resets, 1);
       assert.equal(store.recent(10).length, 0);
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("refuses a browser on another site, but not the app or a script", async () => {
+    let resets = 0;
+    const APP = "http://localhost:5173";
+    const { server, url, store } = await serve({ baseUrl: "http://x", reset: async () => void resets++ }, APP);
+    const post = (origin?: string) => fetch(url, { method: "POST", headers: origin ? { origin } : {} });
+    try {
+      assert.equal((await post("https://evil.example")).status, 403);
+      assert.equal(resets, 0);
+      assert.equal((await post(APP)).status, 200);
+      assert.equal((await post()).status, 200);
+      assert.equal(resets, 2);
+      const simulate = await fetch(url.replace("/dev/reset", "/dev/simulate"), {
+        method: "POST",
+        headers: { origin: "https://evil.example" },
+        body: "{}",
+      });
+      assert.equal(simulate.status, 403);
     } finally {
       server.close();
       store.close();

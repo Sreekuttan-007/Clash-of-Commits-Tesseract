@@ -125,9 +125,19 @@ export function createRelayerServer(options: ServerOptions): Server {
     sendJson(response, 202, { accepted: true, duplicate: !isNew, deliveryId });
   }
 
+  /**
+   * A web page on another site may not drive this relayer from a visitor's browser. Requests
+   * without an Origin header (curl, scripts, server-to-server) are not browser cross-site calls.
+   */
+  function originAllowed(request: IncomingMessage): boolean {
+    const origin = header(request, "origin");
+    return !origin || options.corsOrigin === "*" || origin === options.corsOrigin;
+  }
+
   /** POST /dev/reset: back to the seeded demo, with an empty delivery queue. */
-  async function handleReset(response: ServerResponse): Promise<void> {
+  async function handleReset(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (!demo) return sendJson(response, 404, { error: "not found" });
+    if (!originAllowed(request)) return sendJson(response, 403, { error: "origin not allowed" });
     if (!demo.reset) return sendJson(response, 501, { error: "this chain cannot be reset (snapshots unsupported)" });
     await demo.reset();
     store.clear();
@@ -137,6 +147,7 @@ export function createRelayerServer(options: ServerOptions): Server {
 
   async function handleSimulation(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (!demo) return sendJson(response, 404, { error: "not found" });
+    if (!originAllowed(request)) return sendJson(response, 403, { error: "origin not allowed" });
 
     const body = parseBody(await readRawBody(request, maxBody), SimulateBodySchema);
     if (!body.ok)
@@ -157,9 +168,7 @@ export function createRelayerServer(options: ServerOptions): Server {
   function explainRefusal(request: IncomingMessage): Refusal | undefined {
     if (!options.explain) return { status: 503, error: "AI helper not configured" };
     // A browser on another site cannot use this relayer's model key; curl is covered by the rate limit.
-    const origin = header(request, "origin");
-    if (origin && options.corsOrigin !== "*" && origin !== options.corsOrigin)
-      return { status: 403, error: "origin not allowed" };
+    if (!originAllowed(request)) return { status: 403, error: "origin not allowed" };
     if (!explainLimiter.take(request.socket.remoteAddress ?? "unknown")) {
       return { status: 429, error: "too many requests", retryAfter: RETRY_AFTER_SECONDS };
     }
@@ -197,7 +206,7 @@ export function createRelayerServer(options: ServerOptions): Server {
   const routes: Record<string, Handler> = {
     "POST /webhooks/github": handleWebhook,
     "POST /explain": handleExplain,
-    "POST /dev/reset": (_request, response) => handleReset(response),
+    "POST /dev/reset": handleReset,
     "POST /dev/simulate": handleSimulation,
     "GET /deliveries": (_request, response) =>
       sendJson(response, 200, { deliveries: store.recent(20), counts: store.countByStatus() }),

@@ -1,0 +1,18 @@
+# Weekly dependency updates, grouped per package so each package gets one pull request.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups: { root: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /relayer
+    schedule: { interval: weekly }
+    groups: { relayer: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    groups: { web: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

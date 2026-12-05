@@ -9,10 +9,28 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Least privilege: every job only reads the repository.
+permissions:
+  contents: read
+
 env:
   FOUNDRY_PROFILE: default
 
 jobs:
+  audit:
+    name: Dependency audit (npm audit, all packages)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Fails on any known vulnerability of moderate severity or worse, runtime or dev tooling.
+      - run: npm audit --audit-level=moderate
+      - run: npm audit --audit-level=moderate --prefix relayer
+      - run: npm audit --audit-level=moderate --prefix web
+      - run: npm audit --audit-level=moderate --prefix contracts
+
   format:
     name: Format (Prettier)
     runs-on: ubuntu-latest
@@ -69,7 +87,8 @@ jobs:
       - run: npm ci --prefix relayer
       - run: npm run typecheck --prefix relayer
       - run: npm run lint --prefix relayer
-      - run: npm test --prefix relayer
+      - name: Test with coverage (fails under 90% lines and branches)
+        run: npm run test:coverage --prefix relayer
 
   web:
     name: Web (typecheck, lint, test, build)
@@ -82,7 +101,8 @@ jobs:
       - run: npm ci --prefix web
       - run: npm run typecheck --prefix web
       - run: npm run lint --prefix web
-      - run: npm test --prefix web
+      - name: Test with coverage (fails under 95% lines)
+        run: npm run test:coverage --prefix web
       - run: npm run build --prefix web
       - name: First-load JavaScript budget
         run: node scripts/check-bundle.mjs

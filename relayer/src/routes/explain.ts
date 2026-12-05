@@ -80,6 +80,7 @@ export function explainRoute(options: ExplainRouteOptions): Handler {
     if (refusal) return refuse(response, refusal);
     const body = await readFacts(request);
     if ("status" in body) return refuse(response, body);
-    await answer(options.explain!, body.facts, response, options.log);
+    // refusalFor answered 503 when no explainer is configured, so one is always present here.
+    if (options.explain) await answer(options.explain, body.facts, response, options.log);
   };
 }

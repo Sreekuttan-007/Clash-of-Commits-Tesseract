@@ -7,6 +7,7 @@ import { explainError } from "@/lib/errors";
 /** Where a transaction is in its lifecycle. */
 export type TxState = "signing" | "pending" | "confirmed" | "failed";
 
+/** One transaction as the toasts show it. */
 export interface TxRecord {
   id: number;
   label: string;
@@ -25,6 +26,10 @@ interface TxContextValue {
   dismiss: (id: number) => void;
 }
 
+/**
+ * Any contract write. Callers pass an ABI-typed request (`{ ...engine, functionName, args }`);
+ * here it is widened to a plain shape so one provider can send every kind of call.
+ */
 interface WriteRequest {
   address: `0x${string}`;
   abi: Abi;
@@ -32,6 +37,10 @@ interface WriteRequest {
   args?: readonly unknown[];
   value?: bigint;
 }
+
+/** The widened request in the exact shapes viem's simulate and wagmi's write accept. */
+type SimulateRequest = Parameters<NonNullable<ReturnType<typeof usePublicClient>>["simulateContract"]>[0];
+type SendRequest = Parameters<ReturnType<typeof useWriteContract>["writeContractAsync"]>[0];
 
 interface RunOptions {
   /** Simulate as this account instead of the one the last render saw (the demo guide switches personas). */
@@ -81,8 +90,8 @@ export function TxProvider({ children }: { children: ReactNode }) {
       try {
         if (!client) throw new Error("Not connected to the chain.");
         // `account` lets a caller act as a persona it has just switched to, before React re-renders.
-        await client.simulateContract({ ...request, account: options.account ?? address } as never);
-        const hash = await writeContractAsync(request as never);
+        await client.simulateContract({ ...request, account: options.account ?? address } as SimulateRequest);
+        const hash = await writeContractAsync(request as SendRequest);
         update(id, { state: "pending", hash });
         setAnnouncement(`${label}: transaction sent, waiting for confirmation.`);
 

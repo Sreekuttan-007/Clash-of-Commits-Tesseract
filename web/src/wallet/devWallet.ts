@@ -114,6 +114,8 @@ function devWalletConnector(options: DevWalletOptions) {
       // The connector interface is async; this wallet answers from memory, so every method resolves at once.
       connect() {
         setDevSignedIn(true);
+        // wagmi types the result on a generic (accounts with or without capabilities); this wallet
+        // never reports capabilities, which TypeScript cannot narrow, hence the cast.
         return Promise.resolve({ accounts: [provider.active], chainId: options.chainId } as never);
       },
       disconnect() {

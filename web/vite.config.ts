@@ -42,6 +42,8 @@ export default defineConfig({
         "src/components/login/BlockScene.tsx",
       ],
       reporter: ["text-summary", "json-summary"],
+      // CI fails if coverage drops below today's level (whole app, not only the logic layer).
+      thresholds: { lines: 95, statements: 94, functions: 92, branches: 84 },
     },
   },
 });

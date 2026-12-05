@@ -20,40 +20,50 @@ const SOURCES = (d: Deployment) =>
     { address: d.vault, abi: escrowVaultAbi },
   ] as const;
 
+/** A decoded log, in the fields the feed keeps. */
+interface DecodedLog {
+  eventName: string;
+  args: Record<string, unknown>;
+  transactionHash: Hex;
+  blockNumber: bigint;
+  logIndex: number;
+}
+
+/** One contract's events since deployment, decoded with its ABI. */
+async function logsOf(client: PublicClient, source: ReturnType<typeof SOURCES>[number], fromBlock: bigint) {
+  const logs = await client.getLogs({ address: source.address, fromBlock });
+  return parseEventLogs({ abi: source.abi, logs }) as unknown as DecodedLog[];
+}
+
+const toEntry = (log: DecodedLog): Omit<ActivityEntry, "timestamp"> => ({
+  id: `${log.transactionHash}-${log.logIndex}`,
+  name: log.eventName,
+  args: log.args ?? {},
+  txHash: log.transactionHash,
+  blockNumber: log.blockNumber,
+  logIndex: log.logIndex,
+});
+
+/** Block timestamps (unix seconds) for a set of blocks, read in parallel. */
+async function blockTimes(client: PublicClient, blocks: Iterable<bigint>): Promise<Map<bigint, number>> {
+  const pairs = await Promise.all(
+    [...new Set(blocks)].map(async (blockNumber) => {
+      const block = await client.getBlock({ blockNumber });
+      return [blockNumber, Number(block.timestamp)] as const;
+    }),
+  );
+  return new Map(pairs);
+}
+
 /** Every lifecycle event the contracts emitted since deployment, newest first. */
 async function loadActivity(client: PublicClient, d: Deployment): Promise<ActivityEntry[]> {
   const fromBlock = BigInt(d.deployBlock);
-  const entries: Omit<ActivityEntry, "timestamp">[] = [];
-
-  for (const source of SOURCES(d)) {
-    const logs = await client.getLogs({ address: source.address, fromBlock });
-    for (const log of parseEventLogs({ abi: source.abi, logs: logs }) as unknown as {
-      eventName: string;
-      args: Record<string, unknown>;
-      transactionHash: Hex;
-      blockNumber: bigint;
-      logIndex: number;
-    }[]) {
-      entries.push({
-        id: `${log.transactionHash}-${log.logIndex}`,
-        name: log.eventName,
-        args: log.args ?? {},
-        txHash: log.transactionHash,
-        blockNumber: log.blockNumber,
-        logIndex: log.logIndex,
-      });
-    }
-  }
-
-  const blocks = [...new Set(entries.map((e) => e.blockNumber))];
-  const times = new Map<bigint, number>();
-  await Promise.all(
-    blocks.map(async (blockNumber) => {
-      const block = await client.getBlock({ blockNumber });
-      times.set(blockNumber, Number(block.timestamp));
-    }),
+  const perSource = await Promise.all(SOURCES(d).map((source) => logsOf(client, source, fromBlock)));
+  const entries = perSource.flat().map(toEntry);
+  const times = await blockTimes(
+    client,
+    entries.map((e) => e.blockNumber),
   );
-
   return entries
     .map((e) => ({ ...e, timestamp: times.get(e.blockNumber) ?? 0 }))
     .sort((a, b) => Number(b.blockNumber - a.blockNumber) || b.logIndex - a.logIndex);

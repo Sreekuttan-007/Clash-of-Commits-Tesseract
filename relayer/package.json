@@ -11,7 +11,7 @@
     "reconcile": "tsx src/reconcile-cli.ts",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "test:coverage": "tsx --test --experimental-test-coverage --test-coverage-exclude=\"src/**/*.test.ts\" --test-coverage-exclude=\"src/generated/**\" \"src/**/*.test.ts\"",
+    "test:coverage": "tsx --test --experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=89 --test-coverage-exclude=\"src/**/*.test.ts\" --test-coverage-exclude=\"src/generated/**\" \"src/**/*.test.ts\"",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {

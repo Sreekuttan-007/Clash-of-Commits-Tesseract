@@ -41,8 +41,9 @@ export default tseslint.config(
   {
     files: ["**/*.test.{ts,tsx}", "e2e/**/*.ts"],
     rules: {
-      // Test doubles implement async interfaces with synchronous bodies.
+      // Test doubles implement async interfaces with synchronous bodies and no-op callbacks.
       "@typescript-eslint/require-await": "off",
+      "@typescript-eslint/no-empty-function": "off",
       // A describe block is a list of cases, not a function to read top to bottom.
       "max-lines-per-function": "off",
       "max-nested-callbacks": ["error", 5],

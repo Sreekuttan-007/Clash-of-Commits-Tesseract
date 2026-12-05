@@ -22,10 +22,13 @@
     "typecheck": "npm run typecheck --prefix relayer && npm run typecheck --prefix web",
     "lint": "npm run lint --prefix relayer && npm run lint --prefix web",
     "fmt:check": "forge fmt --check --root contracts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "reconcile": "npm run reconcile --prefix relayer --"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
+    "prettier": "^3.10.2",
     "viem": "^2.21.0"
   }
 }

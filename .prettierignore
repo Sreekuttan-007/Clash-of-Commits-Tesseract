@@ -1,0 +1,15 @@
+# Generated or vendored: formatted by their own tools, or not at all.
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+**/generated/
+contracts/
+deployments/
+web/public/deployment.json
+package-lock.json
+**/package-lock.json
+*.md
+docs/
+.claude/

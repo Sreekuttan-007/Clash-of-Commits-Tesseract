@@ -1,0 +1,5 @@
+# Machine-written files: hidden from diffs and language statistics. Regenerate with `npm run abis`.
+relayer/src/generated/** linguist-generated=true
+web/src/generated/** linguist-generated=true
+contracts/.gas-snapshot linguist-generated=true
+**/package-lock.json linguist-generated=true

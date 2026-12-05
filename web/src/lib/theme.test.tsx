@@ -45,7 +45,7 @@ describe("theme", () => {
 const css = readFileSync(join(process.cwd(), "src", "index.css"), "utf8");
 
 function tokens(block: string): Record<string, string> {
-  return Object.fromEntries([...block.matchAll(/--color-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1] as string, m[2] as string]));
+  return Object.fromEntries([...block.matchAll(/--color-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1]!, m[2]!]));
 }
 const dark = tokens(css.slice(css.indexOf("@theme"), css.indexOf("}", css.indexOf("@theme"))));
 const light = { ...dark, ...tokens(css.slice(css.indexOf(':root[data-theme="light"]'), css.indexOf("}", css.indexOf(':root[data-theme="light"]')))) };
@@ -53,11 +53,11 @@ const light = { ...dark, ...tokens(css.slice(css.indexOf(':root[data-theme="ligh
 const channel = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16)));
-  return 0.2126 * (r as number) + 0.7152 * (g as number) + 0.0722 * (b as number);
+  return 0.2126 * (r!) + 0.7152 * (g!) + 0.0722 * (b!);
 };
 const contrast = (a: string, b: string) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return ((hi as number) + 0.05) / ((lo as number) + 0.05);
+  return ((hi!) + 0.05) / ((lo!) + 0.05);
 };
 
 describe.each([
@@ -66,20 +66,20 @@ describe.each([
 ])("%s palette meets WCAG AA", (_name, t) => {
   it("body and secondary text are legible on both surfaces", () => {
     for (const surface of ["bg", "surface", "surface-2"] as const) {
-      expect(contrast(t.fg as string, t[surface] as string)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(t.muted as string, t[surface] as string)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t.fg!, t[surface]!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t.muted!, t[surface]!)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
   it("every accent is legible as text", () => {
     for (const accent of ["cyan", "amber", "ok", "bad", "violet"] as const) {
       for (const surface of ["bg", "surface"] as const) {
-        expect(contrast(t[accent] as string, t[surface] as string), `${accent} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(t[accent]!, t[surface]!), `${accent} on ${surface}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
 
   it("the primary button's label is legible on its fill", () => {
-    expect(contrast(t.bg as string, t.cyan as string)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t.bg!, t.cyan!)).toBeGreaterThanOrEqual(4.5);
   });
 });

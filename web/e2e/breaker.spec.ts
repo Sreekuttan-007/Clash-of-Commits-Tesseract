@@ -12,7 +12,7 @@ const shot = async (page: Page, name: string) => {
 
 async function actAs(page: Page, persona: string) {
   const value = await page.locator("#persona option", { hasText: persona }).getAttribute("value");
-  await page.locator("#persona").selectOption(value as string);
+  await page.locator("#persona").selectOption(value);
 }
 
 const row = (page: Page, name: RegExp) => page.getByRole("row", { name });

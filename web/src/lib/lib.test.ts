@@ -59,13 +59,13 @@ describe("buildSentence", () => {
 
 describe("explainError", () => {
   it("turns a decoded contract error into advice", () => {
-    const reverted = Object.assign(Object.create(ContractFunctionRevertedError.prototype), {
+    const reverted = Object.assign(Object.create(ContractFunctionRevertedError.prototype) as ContractFunctionRevertedError, {
       data: { errorName: "SelfApproval" },
       walk(fn: (e: unknown) => boolean) {
         return fn(this) ? this : null;
       },
     });
-    const error = Object.assign(Object.create(BaseError.prototype), {
+    const error = Object.assign(Object.create(BaseError.prototype) as BaseError, {
       shortMessage: "x",
       walk: (fn: (e: unknown) => boolean) => (fn(reverted) ? reverted : null),
     });
@@ -90,7 +90,7 @@ describe("buildGraph", () => {
 
   it("puts the upstream library above its dependents and links the cascade", () => {
     const { nodes, edges } = buildGraph(ecosystem, empty, []);
-    const y = (id: string) => nodes.find((n) => n.id === `p:${id}`)?.position.y as number;
+    const y = (id: string) => nodes.find((n) => n.id === `p:${id}`)!.position.y;
     expect(y(LIB_A)).toBeLessThan(y(PROJECT_B));
     expect(y(PROJECT_B)).toBe(y(PROJECT_C));
     expect(edges.some((e) => e.id === "fire:1" && e.source === "c:0" && e.target === "c:1")).toBe(true);

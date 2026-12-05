@@ -21,7 +21,7 @@ const releasePayload = (overrides: Record<string, unknown> = {}, action = "publi
 
 function expectEvent(result: Classification): ObservedEvent {
   assert.equal(result.type, "event", result.type === "ignored" ? result.reason : "");
-  return (result as { type: "event"; event: ObservedEvent }).event;
+  return (result).event;
 }
 
 describe("classifyRelease", () => {

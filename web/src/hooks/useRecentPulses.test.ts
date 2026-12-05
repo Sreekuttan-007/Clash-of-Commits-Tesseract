@@ -26,7 +26,9 @@ describe("useRecentPulses", () => {
   it("clears a pulse once it is older than the window, then stops ticking", () => {
     const { result } = renderHook(() => useRecentPulses([fired(0, 1_000_000)]));
     expect(result.current).toHaveLength(1);
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(result.current).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
   });

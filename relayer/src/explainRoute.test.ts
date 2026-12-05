@@ -46,6 +46,14 @@ describe("POST /explain", () => {
     assert.deepEqual(await response.json(), { text: "explained: Project lib-a." });
   });
 
+  it("sends defensive security headers", async () => {
+    const response = await ctx.post(JSON.stringify({ facts: "x" }));
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'");
+    assert.equal(response.headers.get("x-frame-options"), "DENY");
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  });
+
   it("answers the CORS preflight", async () => {
     const response = await fetch(ctx.url, { method: "OPTIONS" });
     assert.equal(response.status, 204);

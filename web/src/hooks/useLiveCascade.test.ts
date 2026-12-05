@@ -27,27 +27,37 @@ describe("useLiveCascade", () => {
     const first = [entry("CommitmentTriggered", 0, 1)];
     const { rerender } = renderHook(({ e }) => useLiveCascade(e, eco, play), { initialProps: { e: first } });
     expect(play).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS);
+    });
     expect(play).toHaveBeenCalledTimes(1);
     rerender({ e: [...first] });
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS);
+    });
     expect(play).toHaveBeenCalledTimes(1);
   });
 
   it("plays again in full when late events of the same transaction arrive", () => {
     const play = vi.fn();
     const { rerender } = renderHook(({ e }) => useLiveCascade(e, eco, play), { initialProps: { e: [entry("CommitmentTriggered", 0, 1)] } });
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS);
+    });
     rerender({ e: [entry("CommitmentTriggered", 0, 1), entry("CommitmentExecuted", 1, 2)] });
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS);
+    });
     expect(play).toHaveBeenCalledTimes(2);
-    expect(play.mock.calls[1]![0].steps).toHaveLength(2);
+    expect((play.mock.calls[1]![0] as { steps: unknown[] }).steps).toHaveLength(2);
   });
 
   it("ignores events loaded with the page", () => {
     const play = vi.fn();
     renderHook(() => useLiveCascade([{ ...entry("CommitmentTriggered", 0, 1), seenAt: undefined }], eco, play));
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS);
+    });
     expect(play).not.toHaveBeenCalled();
   });
 });

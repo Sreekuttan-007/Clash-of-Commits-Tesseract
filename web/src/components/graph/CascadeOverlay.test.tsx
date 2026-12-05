@@ -30,9 +30,13 @@ describe("CascadeOverlay", () => {
     expect(narration).toHaveTextContent("lib-a would ship a breaking change");
     expect(narration).not.toHaveTextContent("pays 1 ETH");
 
-    act(() => vi.advanceTimersByTime(TRAVEL_MS + 10));
+    act(() => {
+      vi.advanceTimersByTime(TRAVEL_MS + 10);
+    });
     expect(narration).toHaveTextContent("project-b #0 pays 1 ETH");
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(narration).toHaveTextContent("project-c #1 pays 0.5 ETH");
     expect(screen.getByText(/2 payouts across 2 levels/)).toBeInTheDocument();
   });

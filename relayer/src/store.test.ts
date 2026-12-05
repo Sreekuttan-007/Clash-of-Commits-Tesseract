@@ -63,14 +63,14 @@ describe("DeliveryStore", () => {
   it("survives a restart when backed by a file", async () => {
     const { mkdtempSync, rmSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
-    const dir = mkdtempSync(join(tmpdir(), "kascade-store-"));
+    const path = await import("node:path");
+    const dir = mkdtempSync(path.join(tmpdir(), "kascade-store-"));
     try {
-      const first = new DeliveryStore(join(dir, "q.sqlite"));
+      const first = new DeliveryStore(path.join(dir, "q.sqlite"));
       first.enqueue("durable", "release", "{}", 1);
       first.close();
 
-      const second = new DeliveryStore(join(dir, "q.sqlite"));
+      const second = new DeliveryStore(path.join(dir, "q.sqlite"));
       assert.equal(second.enqueue("durable", "release", "{}", 2), false, "still de-duplicated after restart");
       assert.equal(second.get("durable")?.status, "pending");
       second.close();

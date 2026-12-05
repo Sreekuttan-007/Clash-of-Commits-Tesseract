@@ -1,10 +1,24 @@
 import { ArrowRight, Hammer, ListChecks } from "lucide-react";
+import type { PointerEvent } from "react";
 
 /** The workspace banner on the Ecosystem page: what Kascade is, and the two most common next steps. */
+/** Moves the torch: writes the pointer position as CSS variables, so no React re-render is needed. */
+function followPointer(e: PointerEvent<HTMLElement>) {
+  const box = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--torch-x", `${e.clientX - box.left}px`);
+  e.currentTarget.style.setProperty("--torch-y", `${e.clientY - box.top}px`);
+}
+
 export function Hero({ onCreate, onBounties }: { onCreate: () => void; onBounties: () => void }) {
   return (
-    <section className="hero relative overflow-hidden rounded-2xl px-6 py-5 text-white sm:px-7" aria-labelledby="hero-title">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section
+      className="hero group relative overflow-hidden rounded-2xl px-6 py-5 text-white sm:px-7"
+      aria-labelledby="hero-title"
+      onPointerMove={followPointer}
+    >
+      {/* Torch: a soft light that follows the pointer and lights up the grid underneath it. */}
+      <div aria-hidden className="hero-torch pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+      <div className="relative flex flex-wrap items-center justify-between gap-4">
         <div className="max-w-2xl">
           <span className="inline-flex rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/85">
             Kascade workspace

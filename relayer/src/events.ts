@@ -82,7 +82,8 @@ export function classifyRelease(tag: string, notes = ""): Severity {
 
 type Json = Record<string, unknown>;
 
-const isRecord = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Parses an ISO-8601 timestamp into unix seconds, or undefined if it is absent or invalid. */
 const asUnixSeconds = (value: string | null | undefined): number | undefined => {
@@ -93,7 +94,12 @@ const asUnixSeconds = (value: string | null | undefined): number | undefined => 
 // ---- Webhook payload schemas: only the fields Kascade reads, validated at the boundary. ----
 
 /** GitHub's numeric ids: positive, exact in a JS number, carried as bigint for the contract. */
-const GitHubId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER).transform((n) => BigInt(n));
+const GitHubId = z
+  .number()
+  .int()
+  .positive()
+  .max(Number.MAX_SAFE_INTEGER)
+  .transform((n) => BigInt(n));
 
 const RepositorySchema = z.object({ id: GitHubId, full_name: z.string().min(1) });
 
@@ -120,7 +126,8 @@ function classifyReleaseEvent(payload: Json): Classification {
   const action = actionOf(payload);
   // `published` is a new release; `released` is a pre-release promoted to a full release.
   // `created` and `edited` fire for drafts and for tweaks to notes, and must not trigger money.
-  if (action !== "published" && action !== "released") return ignored(`release action "${action ?? "none"}" is not actionable`);
+  if (action !== "published" && action !== "released")
+    return ignored(`release action "${action ?? "none"}" is not actionable`);
 
   const parsed = ReleasePayloadSchema.safeParse(payload);
   if (!parsed.success) return ignored("malformed release payload");

@@ -21,7 +21,9 @@ const { values } = parseArgs({
 
 const token = process.env.GITHUB_TOKEN;
 if (!token || !values.repo || !values.hook) {
-  console.error("Usage: reconcile --repo owner/name --hook <webhook id> [--hours 72] [--dry-run]  (needs GITHUB_TOKEN)");
+  console.error(
+    "Usage: reconcile --repo owner/name --hook <webhook id> [--hours 72] [--dry-run]  (needs GITHUB_TOKEN)",
+  );
   process.exit(2);
 }
 

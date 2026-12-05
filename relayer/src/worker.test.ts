@@ -65,7 +65,7 @@ describe("worker", () => {
     assert.equal(await worker.drain(), 1);
 
     const [{ event, signature }] = submitter.submitted as [(typeof submitter.submitted)[number]];
-    assert.deepEqual(resolved, [{ repo: "acme/lib-a", tag: "v" + (777 % 90 + 2) + ".0.0" }]);
+    assert.deepEqual(resolved, [{ repo: "acme/lib-a", tag: "v" + ((777 % 90) + 2) + ".0.0" }]);
     assert.equal(event.repoId, 1001n);
     assert.equal(event.severity, Severity.Critical);
     assert.equal(event.commitSha, `0x${SHA}${"00".repeat(12)}`, "the SHA comes from the API, not the payload");
@@ -107,7 +107,10 @@ describe("worker", () => {
     const draft = buildCriticalRelease("acme/lib-a", 1);
     (draft.payload.release as { draft: boolean }).draft = true;
     enqueue("draft", draft);
-    enqueue("edited", { eventName: "release", payload: { ...buildCriticalRelease("acme/lib-a", 2).payload, action: "edited" } });
+    enqueue("edited", {
+      eventName: "release",
+      payload: { ...buildCriticalRelease("acme/lib-a", 2).payload, action: "edited" },
+    });
     store.enqueue("junk", "release", "not json", clock);
     await worker.drain();
 

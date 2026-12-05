@@ -5,10 +5,13 @@ import { classifySubmitError } from "./chain.js";
 
 /** A viem error tree whose revert carries `errorName`, as viem builds it from a decoded custom error. */
 function reverted(errorName: string | undefined): BaseError {
-  const revert = Object.assign(Object.create(ContractFunctionRevertedError.prototype) as ContractFunctionRevertedError, {
-    data: errorName ? { errorName } : undefined,
-    reason: undefined,
-  });
+  const revert = Object.assign(
+    Object.create(ContractFunctionRevertedError.prototype) as ContractFunctionRevertedError,
+    {
+      data: errorName ? { errorName } : undefined,
+      reason: undefined,
+    },
+  );
   return Object.assign(Object.create(BaseError.prototype) as BaseError, {
     message: "execution reverted\nmore detail",
     walk: (fn: (e: unknown) => boolean) => (fn(revert) ? revert : null),

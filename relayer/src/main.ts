@@ -24,14 +24,19 @@ const signer = createOracleSigner(config.oracleKey, { chainId: config.chainId, v
 async function checkOracleRole(): Promise<void> {
   const client = createPublicClient({ transport: http(config.rpcUrl) });
   try {
-    const role = await client.readContract({ address: config.adapter, abi: eventAdapterAbi, functionName: "ORACLE_SIGNER_ROLE" });
+    const role = await client.readContract({
+      address: config.adapter,
+      abi: eventAdapterAbi,
+      functionName: "ORACLE_SIGNER_ROLE",
+    });
     const authorised = await client.readContract({
       address: config.adapter,
       abi: eventAdapterAbi,
       functionName: "hasRole",
       args: [role, signer.address],
     });
-    if (!authorised) log.warn("oracle key lacks ORACLE_SIGNER_ROLE; events will be rejected", { oracle: signer.address });
+    if (!authorised)
+      log.warn("oracle key lacks ORACLE_SIGNER_ROLE; events will be rejected", { oracle: signer.address });
   } catch (error) {
     log.warn("could not check the oracle role", { error: error instanceof Error ? error.message : String(error) });
   }

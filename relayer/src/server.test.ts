@@ -35,7 +35,10 @@ before(async () => {
   const worker = new Worker({
     store,
     resolver: { resolveTagCommit: async () => "0123456789abcdef0123456789abcdef01234567" },
-    signer: createOracleSigner(ORACLE_KEY, { chainId: 31337, verifyingContract: "0x5FbDB2315678afecb367f032d93F642f64180aa3" }),
+    signer: createOracleSigner(ORACLE_KEY, {
+      chainId: 31337,
+      verifyingContract: "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+    }),
     submitter,
     log: silentLogger,
   });
@@ -177,7 +180,10 @@ describe("demo simulation", () => {
     const worker = new Worker({
       store: demoStore,
       resolver: { resolveTagCommit: async () => "0123456789abcdef0123456789abcdef01234567" },
-      signer: createOracleSigner(ORACLE_KEY, { chainId: 31337, verifyingContract: "0x5FbDB2315678afecb367f032d93F642f64180aa3" }),
+      signer: createOracleSigner(ORACLE_KEY, {
+        chainId: 31337,
+        verifyingContract: "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      }),
       submitter: { submit: async (event) => (relayed.push(event), `0x${"cd".repeat(32)}`) },
       log: silentLogger,
     });

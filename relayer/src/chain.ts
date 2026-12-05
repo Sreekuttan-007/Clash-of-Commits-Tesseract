@@ -38,7 +38,7 @@ const PERMANENT_REVERTS = new Set(["UnknownRepository", "InvalidEvent", "Unautho
 
 /** Maps a failed transaction to a queue decision, reading the contract's custom error name. */
 export function classifySubmitError(error: unknown): SubmitError {
-  const message = error instanceof Error ? error.message.split("\n")[0] ?? "submission failed" : "submission failed";
+  const message = error instanceof Error ? (error.message.split("\n")[0] ?? "submission failed") : "submission failed";
   if (error instanceof BaseError) {
     const reverted = error.walk((e) => e instanceof ContractFunctionRevertedError);
     if (reverted instanceof ContractFunctionRevertedError) {

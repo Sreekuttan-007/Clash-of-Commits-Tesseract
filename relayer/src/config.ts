@@ -81,7 +81,9 @@ export function loadConfig(env: NodeJS.ProcessEnv, deploymentsDir: string): Rela
   const oracleKey = privateKey(env, "ORACLE_PRIVATE_KEY");
   const submitterKey = privateKey(env, "SUBMITTER_PRIVATE_KEY");
   if (privateKeyToAddress(oracleKey) === privateKeyToAddress(submitterKey)) {
-    throw new Error("ORACLE_PRIVATE_KEY and SUBMITTER_PRIVATE_KEY must differ: the key that pays gas must not sign events");
+    throw new Error(
+      "ORACLE_PRIVATE_KEY and SUBMITTER_PRIVATE_KEY must differ: the key that pays gas must not sign events",
+    );
   }
 
   return {

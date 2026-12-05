@@ -20,8 +20,12 @@ export interface SimulatedWebhook {
 const repositoryOf = (fullName: DemoRepository) => ({ id: DEMO_REPOSITORIES[fullName], full_name: fullName });
 
 /** A `release.published` payload shaped like GitHub's, with a critical security note. */
-export function buildCriticalRelease(repo: DemoRepository, uniqueId: number, publishedAt = new Date()): SimulatedWebhook {
-  const tag = `v${uniqueId % 90 + 2}.0.0`;
+export function buildCriticalRelease(
+  repo: DemoRepository,
+  uniqueId: number,
+  publishedAt = new Date(),
+): SimulatedWebhook {
+  const tag = `v${(uniqueId % 90) + 2}.0.0`;
   return {
     eventName: "release",
     payload: {

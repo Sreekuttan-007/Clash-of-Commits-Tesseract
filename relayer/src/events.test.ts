@@ -21,7 +21,7 @@ const releasePayload = (overrides: Record<string, unknown> = {}, action = "publi
 
 function expectEvent(result: Classification): ObservedEvent {
   assert.equal(result.type, "event", result.type === "ignored" ? result.reason : "");
-  return (result).event;
+  return result.event;
 }
 
 describe("classifyRelease", () => {
@@ -78,7 +78,10 @@ describe("classifyDelivery: releases", () => {
     assert.equal(classifyDelivery("release", []).type, "ignored");
     assert.equal(classifyDelivery("release", { action: "published" }).type, "ignored");
     assert.equal(classifyDelivery("release", releasePayload({ id: "555" })).type, "ignored", "id must be numeric");
-    assert.equal(classifyDelivery("release", { ...releasePayload(), repository: { full_name: "x/y" } }).type, "ignored");
+    assert.equal(
+      classifyDelivery("release", { ...releasePayload(), repository: { full_name: "x/y" } }).type,
+      "ignored",
+    );
   });
 
   it("ignores unrelated events and pings", () => {
@@ -104,7 +107,10 @@ describe("classifyDelivery: advisories", () => {
 
   it("ignores other advisory actions, missing ids and advisories without a repository", () => {
     assert.equal(classifyDelivery("repository_advisory", advisory("repository_advisory", "reported")).type, "ignored");
-    assert.equal(classifyDelivery("repository_advisory", advisory("repository_advisory", "published", 7)).type, "ignored");
+    assert.equal(
+      classifyDelivery("repository_advisory", advisory("repository_advisory", "published", 7)).type,
+      "ignored",
+    );
     const { repository: _removed, ...noRepo } = advisory("security_advisory");
     assert.equal(classifyDelivery("security_advisory", noRepo).type, "ignored");
   });
@@ -148,18 +154,27 @@ describe("commitShaToBytes32", () => {
 describe("occurredAt", () => {
   it("is taken from GitHub's published_at, so a delayed delivery keeps its real time", () => {
     const release = releasePayload({ published_at: "2026-12-04T10:00:00Z" });
-    assert.equal(expectEvent(classifyDelivery("release", release)).occurredAt, Date.parse("2026-12-04T10:00:00Z") / 1000);
+    assert.equal(
+      expectEvent(classifyDelivery("release", release)).occurredAt,
+      Date.parse("2026-12-04T10:00:00Z") / 1000,
+    );
 
     const advisory = {
       action: "published",
       repository_advisory: { ghsa_id: "GHSA-aaaa-bbbb-cccc", published_at: "2026-12-04T11:00:00Z" },
       repository,
     };
-    assert.equal(expectEvent(classifyDelivery("repository_advisory", advisory)).occurredAt, Date.parse("2026-12-04T11:00:00Z") / 1000);
+    assert.equal(
+      expectEvent(classifyDelivery("repository_advisory", advisory)).occurredAt,
+      Date.parse("2026-12-04T11:00:00Z") / 1000,
+    );
   });
 
   it("is absent when the timestamp is missing or unparseable", () => {
     assert.equal(expectEvent(classifyDelivery("release", releasePayload())).occurredAt, undefined);
-    assert.equal(expectEvent(classifyDelivery("release", releasePayload({ published_at: "yesterday-ish" }))).occurredAt, undefined);
+    assert.equal(
+      expectEvent(classifyDelivery("release", releasePayload({ published_at: "yesterday-ish" }))).occurredAt,
+      undefined,
+    );
   });
 });

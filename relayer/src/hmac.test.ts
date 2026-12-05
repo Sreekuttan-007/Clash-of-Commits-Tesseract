@@ -39,7 +39,14 @@ describe("verifySignature", () => {
 
   it("rejects malformed headers", () => {
     const good = signPayload(body, SECRET);
-    for (const header of ["", "sha256=", "sha256=abc", good.replace("sha256=", "sha1="), `${good}00`, good.slice(0, -2)]) {
+    for (const header of [
+      "",
+      "sha256=",
+      "sha256=abc",
+      good.replace("sha256=", "sha1="),
+      `${good}00`,
+      good.slice(0, -2),
+    ]) {
       assert.equal(verifySignature(body, header, [SECRET]), false, header);
     }
   });

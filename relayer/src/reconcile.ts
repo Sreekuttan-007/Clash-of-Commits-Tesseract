@@ -44,45 +44,76 @@ const isSuccess = (statusCode: number): boolean => statusCode >= 200 && statusCo
  * while a redelivery is in flight, does nothing harmful. Redelivery reuses the same GUID,
  * which the relayer de-duplicates, so even a needless redelivery cannot double-process.
  */
-export async function reconcileDeliveries(options: ReconcileOptions): Promise<ReconcileResult> {
-  const fetchFn = options.fetchFn ?? fetch;
-  const base = `${options.baseUrl ?? "https://api.github.com"}/repos/${options.repo}/hooks/${options.hookId}/deliveries`;
-  const headers = {
+const GITHUB_API = "https://api.github.com";
+const GITHUB_API_VERSION = "2022-11-28";
+/** GitHub's maximum page size; it keeps about three days of deliveries, well under one page for a demo. */
+const PAGE_SIZE = 100;
+
+function githubHeaders(token: string): Record<string, string> {
+  return {
     accept: "application/vnd.github+json",
-    authorization: `Bearer ${options.token}`,
-    "x-github-api-version": "2022-11-28",
+    authorization: `Bearer ${token}`,
+    "x-github-api-version": GITHUB_API_VERSION,
     "user-agent": "kascade-reconcile",
   };
+}
 
-  const listing = await fetchFn(`${base}?per_page=100`, { headers });
-  if (!listing.ok) throw new Error(`Listing deliveries failed: HTTP ${listing.status}`);
-  const deliveries = ((await listing.json()) as HookDelivery[]).filter(
-    (delivery) => new Date(delivery.delivered_at) >= options.since,
-  );
+interface DeliveryOutcome {
+  succeeded: boolean;
+  /** The newest failed attempt: the one to redeliver. */
+  failedAttempt?: HookDelivery;
+}
 
-  // Group attempts by GUID; remember the newest failed attempt to redeliver.
-  const byGuid = new Map<string, { succeeded: boolean; failedAttempt?: HookDelivery }>();
+/** Groups attempts by GUID: a delivery succeeded if any attempt did. */
+function groupByGuid(deliveries: readonly HookDelivery[]): Map<string, DeliveryOutcome> {
+  const byGuid = new Map<string, DeliveryOutcome>();
   for (const delivery of deliveries) {
     const entry = byGuid.get(delivery.guid) ?? { succeeded: false };
     if (isSuccess(delivery.status_code)) entry.succeeded = true;
     else if (!entry.failedAttempt || delivery.id > entry.failedAttempt.id) entry.failedAttempt = delivery;
     byGuid.set(delivery.guid, entry);
   }
+  return byGuid;
+}
 
+/** Asks GitHub to redeliver one failed delivery (or only logs it in a dry run). True when requested. */
+async function redeliver(
+  guid: string,
+  attempt: HookDelivery,
+  ctx: { base: string; headers: Record<string, string>; fetchFn: FetchLike; dryRun: boolean; log: Logger },
+): Promise<boolean> {
+  if (!ctx.dryRun) {
+    const response = await ctx.fetchFn(`${ctx.base}/${attempt.id}/attempts`, { method: "POST", headers: ctx.headers });
+    if (!response.ok) {
+      ctx.log.error("redelivery request failed", { guid, status: response.status });
+      return false;
+    }
+  }
+  ctx.log.info(ctx.dryRun ? "would redeliver" : "requested redelivery", { guid, event: attempt.event });
+  return true;
+}
+
+/**
+ * Lists recent deliveries of one repository webhook, finds those whose every attempt failed,
+ * and asks GitHub to redeliver them (see the module comment above for why this is safe to repeat).
+ */
+export async function reconcileDeliveries(options: ReconcileOptions): Promise<ReconcileResult> {
+  const fetchFn = options.fetchFn ?? fetch;
+  const base = `${options.baseUrl ?? GITHUB_API}/repos/${options.repo}/hooks/${options.hookId}/deliveries`;
+  const headers = githubHeaders(options.token);
+
+  const listing = await fetchFn(`${base}?per_page=${PAGE_SIZE}`, { headers });
+  if (!listing.ok) throw new Error(`Listing deliveries failed: HTTP ${listing.status}`);
+  const deliveries = ((await listing.json()) as HookDelivery[]).filter(
+    (delivery) => new Date(delivery.delivered_at) >= options.since,
+  );
+
+  const byGuid = groupByGuid(deliveries);
+  const ctx = { base, headers, fetchFn, dryRun: options.dryRun ?? false, log: options.log };
   const redelivered: string[] = [];
   for (const [guid, { succeeded, failedAttempt }] of byGuid) {
     if (succeeded || !failedAttempt) continue;
-
-    if (!options.dryRun) {
-      const response = await fetchFn(`${base}/${failedAttempt.id}/attempts`, { method: "POST", headers });
-      if (!response.ok) {
-        options.log.error("redelivery request failed", { guid, status: response.status });
-        continue;
-      }
-    }
-    options.log.info(options.dryRun ? "would redeliver" : "requested redelivery", { guid, event: failedAttempt.event });
-    redelivered.push(guid);
+    if (await redeliver(guid, failedAttempt, ctx)) redelivered.push(guid);
   }
-
   return { checked: byGuid.size, redelivered };
 }

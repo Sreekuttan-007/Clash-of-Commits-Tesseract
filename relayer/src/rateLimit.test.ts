@@ -6,7 +6,10 @@ describe("createRateLimiter", () => {
   it("allows a burst up to capacity, then refuses until tokens refill", () => {
     let t = 0;
     const limiter = createRateLimiter({ capacity: 3, windowMs: 3_000, now: () => t });
-    assert.deepEqual([1, 2, 3, 4].map(() => limiter.take("a")), [true, true, true, false]);
+    assert.deepEqual(
+      [1, 2, 3, 4].map(() => limiter.take("a")),
+      [true, true, true, false],
+    );
     t += 1_000; // one token back
     assert.equal(limiter.take("a"), true);
     assert.equal(limiter.take("a"), false);

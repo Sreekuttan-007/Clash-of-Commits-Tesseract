@@ -26,6 +26,20 @@ export interface ServerOptions {
   now?: () => number;
 }
 
+/** /explain allows 20 requests per client per minute; a refused client is told to wait 10 s. */
+const EXPLAIN_RATE_LIMIT = 20;
+const EXPLAIN_RATE_WINDOW_MS = 60_000;
+const RETRY_AFTER_SECONDS = 10;
+/** Room for the largest valid facts string once JSON-escaped. */
+const MAX_EXPLAIN_BODY_BYTES = MAX_FACTS_LENGTH * 4;
+
+/** Why a request was turned away, as an HTTP status and a short message. */
+interface Refusal {
+  status: number;
+  error: string;
+  retryAfter?: number;
+}
+
 const DEFAULT_MAX_BODY = 1_048_576; // 1 MiB; GitHub caps payloads at 25 MB but ours are tiny
 
 class BodyTooLarge extends Error {}
@@ -108,7 +122,10 @@ export function createRelayerServer(options: ServerOptions): Server {
     if (!demo) return sendJson(response, 404, { error: "not found" });
 
     const body = parseBody(await readRawBody(request, maxBody), SimulateBodySchema);
-    if (!body.ok) return sendJson(response, 400, { error: `${body.error} (kind must be release|advisory, repo a demo repository)` });
+    if (!body.ok)
+      return sendJson(response, 400, {
+        error: `${body.error} (kind must be release|advisory, repo a demo repository)`,
+      });
 
     // A real webhook: signed with the current secret and sent over HTTP to our own receiver.
     const webhook = buildSimulation(body.data.kind, body.data.repo, now());
@@ -116,21 +133,32 @@ export function createRelayerServer(options: ServerOptions): Server {
     sendJson(response, result.status === 202 ? 200 : 502, result);
   }
 
-  const explainLimiter = options.explainLimiter ?? createRateLimiter({ capacity: 20, windowMs: 60_000 });
+  const explainLimiter =
+    options.explainLimiter ?? createRateLimiter({ capacity: EXPLAIN_RATE_LIMIT, windowMs: EXPLAIN_RATE_WINDOW_MS });
 
-  async function handleExplain(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    if (!options.explain) return sendJson(response, 503, { error: "AI helper not configured" });
+  /** Configuration, origin and rate limit, checked in that order. Undefined when the request may proceed. */
+  function explainRefusal(request: IncomingMessage): Refusal | undefined {
+    if (!options.explain) return { status: 503, error: "AI helper not configured" };
     // A browser on another site cannot use this relayer's model key; curl is covered by the rate limit.
     const origin = header(request, "origin");
-    if (origin && options.corsOrigin !== "*" && origin !== options.corsOrigin) return sendJson(response, 403, { error: "origin not allowed" });
+    if (origin && options.corsOrigin !== "*" && origin !== options.corsOrigin)
+      return { status: 403, error: "origin not allowed" };
     if (!explainLimiter.take(request.socket.remoteAddress ?? "unknown")) {
-      response.setHeader("retry-after", "10");
-      return sendJson(response, 429, { error: "too many requests" });
+      return { status: 429, error: "too many requests", retryAfter: RETRY_AFTER_SECONDS };
+    }
+    return undefined;
+  }
+
+  async function handleExplain(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const refusal = explainRefusal(request);
+    if (refusal) {
+      if (refusal.retryAfter) response.setHeader("retry-after", String(refusal.retryAfter));
+      return sendJson(response, refusal.status, { error: refusal.error });
     }
 
     let raw: Buffer;
     try {
-      raw = await readRawBody(request, MAX_FACTS_LENGTH * 4);
+      raw = await readRawBody(request, MAX_EXPLAIN_BODY_BYTES);
     } catch (error) {
       if (error instanceof BodyTooLarge) return sendJson(response, 413, { error: "body too large" });
       throw error;
@@ -139,7 +167,7 @@ export function createRelayerServer(options: ServerOptions): Server {
     if (!body.ok) return sendJson(response, 400, { error: body.error });
 
     try {
-      sendJson(response, 200, { text: await options.explain(body.data.facts) });
+      sendJson(response, 200, { text: await options.explain!(body.data.facts) });
     } catch (error) {
       if (error instanceof InvalidFacts) return sendJson(response, 400, { error: error.message });
       log.warn("explain failed", { error: error instanceof Error ? error.message : String(error) });

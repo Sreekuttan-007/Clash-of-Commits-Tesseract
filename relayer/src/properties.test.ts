@@ -95,17 +95,24 @@ describe("event classification (properties)", () => {
     fc.assert(
       fc.property(fc.bigInt({ min: 1n, max: 2n ** 53n }), fc.bigInt({ min: 1n, max: 2n ** 53n }), (repo, release) => {
         const id = eventIdFor(EventKind.Release, repo, release);
-        return id === eventIdFor(EventKind.Release, repo, release) && id !== eventIdFor(EventKind.Advisory, repo, String(release));
+        return (
+          id === eventIdFor(EventKind.Release, repo, release) &&
+          id !== eventIdFor(EventKind.Advisory, repo, String(release))
+        );
       }),
     );
   });
 
   it("never throws on arbitrary JSON payloads", () => {
     fc.assert(
-      fc.property(fc.constantFrom("release", "repository_advisory", "security_advisory", "push"), fc.jsonValue(), (name, payload) => {
-        const result = classifyDelivery(name, payload);
-        assert.ok(result.type === "event" || result.type === "ignored");
-      }),
+      fc.property(
+        fc.constantFrom("release", "repository_advisory", "security_advisory", "push"),
+        fc.jsonValue(),
+        (name, payload) => {
+          const result = classifyDelivery(name, payload);
+          assert.ok(result.type === "event" || result.type === "ignored");
+        },
+      ),
     );
   });
 });

@@ -30,46 +30,69 @@ export class InvalidFacts extends Error {}
 /** Fast, inexpensive Groq model. It reasons briefly before answering, hence the low effort setting below. */
 export const DEFAULT_MODEL = "openai/gpt-oss-20b";
 
+/** Low temperature keeps answers factual; the token budget covers brief reasoning plus two sentences. */
+const TEMPERATURE = 0.3;
+const MAX_TOKENS = 400;
+const REASONING_EFFORT = "low";
+
+/** A small least-recently-used cache: a Map keeps insertion order, so the first key is the oldest. */
+function lruGet(cache: Map<string, string>, key: string): string | undefined {
+  const value = cache.get(key);
+  if (value !== undefined) {
+    cache.delete(key);
+    cache.set(key, value);
+  }
+  return value;
+}
+
+function lruSet(cache: Map<string, string>, key: string, value: string): void {
+  cache.set(key, value);
+  if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+}
+
+function chatRequest(model: string, facts: string): string {
+  return JSON.stringify({
+    model,
+    temperature: TEMPERATURE,
+    max_tokens: MAX_TOKENS,
+    reasoning_effort: REASONING_EFFORT,
+    messages: [
+      { role: "system", content: SYSTEM_PROMPT },
+      // JSON-encoded, so names cannot break out of the data and read as a new instruction.
+      { role: "user", content: `Facts: ${JSON.stringify(facts)}` },
+    ],
+  });
+}
+
+/** The model's answer text, or an error when the response is unusable. */
+async function answerFrom(response: Response): Promise<string> {
+  if (!response.ok) throw new Error(`Groq responded ${response.status}`);
+  const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+  const text = body.choices?.[0]?.message?.content?.trim();
+  if (!text) throw new Error("Groq returned no text");
+  return text;
+}
+
 export function createExplainer({ apiKey, model = DEFAULT_MODEL, fetchImpl = fetch }: ExplainerOptions): Explainer {
-  // Graph nodes repeat a lot, so identical facts are answered once (insertion-ordered map as a small LRU).
+  // Graph nodes repeat a lot, so identical facts are answered once.
   const cache = new Map<string, string>();
 
   return async (facts) => {
-    const trimmed = sanitizeForPrompt(facts);
-    if (!trimmed || trimmed.length > MAX_FACTS_LENGTH) throw new InvalidFacts(`facts must be 1-${MAX_FACTS_LENGTH} characters`);
+    const clean = sanitizeForPrompt(facts);
+    if (!clean || clean.length > MAX_FACTS_LENGTH)
+      throw new InvalidFacts(`facts must be 1-${MAX_FACTS_LENGTH} characters`);
 
-    const cached = cache.get(trimmed);
-    if (cached !== undefined) {
-      cache.delete(trimmed);
-      cache.set(trimmed, cached);
-      return cached;
-    }
+    const cached = lruGet(cache, clean);
+    if (cached !== undefined) return cached;
 
     const response = await fetchImpl(GROQ_URL, {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        model,
-        temperature: 0.3,
-        // Room for the model's short reasoning plus a two-sentence answer.
-        max_tokens: 400,
-        reasoning_effort: "low",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          // JSON-encoded, so names cannot break out of the data and read as a new instruction.
-          { role: "user", content: `Facts: ${JSON.stringify(trimmed)}` },
-        ],
-      }),
+      body: chatRequest(model, clean),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) throw new Error(`Groq responded ${response.status}`);
-
-    const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-    const text = body.choices?.[0]?.message?.content?.trim();
-    if (!text) throw new Error("Groq returned no text");
-
-    cache.set(trimmed, text);
-    if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+    const text = await answerFrom(response);
+    lruSet(cache, clean, text);
     return text;
   };
 }

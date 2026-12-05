@@ -77,13 +77,17 @@ describe("reconcileDeliveries", () => {
   });
 
   it("ignores deliveries older than the window", async () => {
-    const { fetchFn } = fakeGitHub([{ id: 41, guid: "old", delivered_at: hoursAgo(200), status_code: 500, event: "release" }]);
+    const { fetchFn } = fakeGitHub([
+      { id: 41, guid: "old", delivered_at: hoursAgo(200), status_code: 500, event: "release" },
+    ]);
     const result = await reconcileDeliveries(options(fetchFn));
     assert.deepEqual(result, { checked: 0, redelivered: [] });
   });
 
   it("changes nothing in a dry run", async () => {
-    const { fetchFn, requests } = fakeGitHub([{ id: 51, guid: "g", delivered_at: hoursAgo(1), status_code: 500, event: "release" }]);
+    const { fetchFn, requests } = fakeGitHub([
+      { id: 51, guid: "g", delivered_at: hoursAgo(1), status_code: 500, event: "release" },
+    ]);
     const result = await reconcileDeliveries(options(fetchFn, { dryRun: true }));
     assert.deepEqual(result.redelivered, ["g"]);
     assert.equal(requests.filter((r) => r.method === "POST").length, 0);

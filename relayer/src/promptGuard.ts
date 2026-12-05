@@ -7,8 +7,9 @@
  */
 
 /** C0 controls (except tab, newline, carriage return), DEL, zero-width and bidi marks, BOM. */
-// eslint-disable-next-line no-control-regex -- matching control characters is this pattern's purpose
-const CONTROL = new RegExp("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\uFEFF]", "g");
+const CONTROL_CHARACTERS =
+  "[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u2028-\u202E\u2060-\u206F\uFEFF]";
+const CONTROL = new RegExp(CONTROL_CHARACTERS, "g");
 
 const INJECTION_PATTERNS: readonly RegExp[] = [
   /\b(?:ignore|disregard|forget|override)\b[^.\n]{0,40}\b(?:instructions?|prompts?|rules?|context|above|previous|prior)\b/gi,

@@ -3,10 +3,17 @@ import { describe, it } from "node:test";
 import { InvalidFacts, MAX_FACTS_LENGTH, createExplainer } from "./explain.js";
 
 function fakeGroq(reply: string, status = 200) {
-  interface GroqBody { model: string; messages: { role: string; content: string }[] }
+  interface GroqBody {
+    model: string;
+    messages: { role: string; content: string }[];
+  }
   const calls: { url: string; body: GroqBody; auth: string }[] = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
-    calls.push({ url, body: JSON.parse(init.body as string) as GroqBody, auth: (init.headers as Record<string, string>).authorization ?? "" });
+    calls.push({
+      url,
+      body: JSON.parse(init.body as string) as GroqBody,
+      auth: (init.headers as Record<string, string>).authorization ?? "",
+    });
     return new Response(JSON.stringify({ choices: [{ message: { content: ` ${reply} ` } }] }), { status });
   }) as unknown as typeof fetch;
   return { calls, fetchImpl };

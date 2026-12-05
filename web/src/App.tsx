@@ -21,7 +21,9 @@ import { EcosystemGraph } from "@/components/graph/EcosystemGraph";
 import { Card, CardContent } from "@/components/ui/card";
 import { recentFires, useActivity, useLiveRefresh } from "@/hooks/activity";
 import { useCascadePlayer } from "@/hooks/cascadePlayer";
-import { cascadeFromActivity } from "@/lib/cascade";
+import { cascadeFromActivity, cascadeSignature } from "@/lib/cascade";
+import { shortAddress } from "@/lib/format";
+import { TYPED_ADDRESS_KEY } from "@/components/LoginPage";
 import { useContracts, useDeployment } from "@/hooks/deployment";
 import { useEcosystem } from "@/hooks/ecosystem";
 import { useTx } from "@/hooks/tx";
@@ -51,7 +53,24 @@ const NO_IDS: ReadonlySet<never> = new Set();
 
 export function App() {
   const deployment = useDeployment();
-  const { isConnected, status } = useAccount();
+  const { isConnected, status, address } = useAccount();
+  // If the person typed an address on the sign-in page and then connected another wallet, say so.
+  const [typedAddress, setTypedAddress] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(TYPED_ADDRESS_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const mismatch = isConnected && address && typedAddress && typedAddress.toLowerCase() !== address.toLowerCase();
+  const dismissMismatch = () => {
+    try {
+      sessionStorage.removeItem(TYPED_ADDRESS_KEY);
+    } catch {
+      // nothing stored
+    }
+    setTypedAddress(null);
+  };
   const { disconnect } = useDisconnect();
   const ecosystem = useEcosystem();
   const activity = useActivity();
@@ -89,8 +108,9 @@ export function App() {
     // Events of one cascade can arrive in several batches; wait until they settle.
     const id = setTimeout(() => {
       const live = cascadeFromActivity(activity.data, ecosystem.data!);
-      if (live?.txHash && live.txHash !== playedTx.current) {
-        playedTx.current = live.txHash;
+      // Plays again in full if later events of the same transaction arrive in another batch.
+      if (live?.txHash && cascadeSignature(live) !== playedTx.current) {
+        playedTx.current = cascadeSignature(live);
         player.play(live);
       }
     }, 700);
@@ -172,6 +192,18 @@ export function App() {
             </Tabs.Trigger>
           ))}
         </Tabs.List>
+
+        {mismatch && (
+          <div role="status" className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-xl border border-amber/40 bg-amber/10 px-4 py-2.5 text-sm sm:mx-8">
+            <span>
+              Connected with <strong className="font-mono">{shortAddress(address)}</strong>, not the address you typed (
+              <span className="font-mono">{shortAddress(typedAddress as `0x${string}`)}</span>). Kascade uses the connected wallet.
+            </span>
+            <button type="button" onClick={dismissMismatch} className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg">
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <main id="main" className="grid flex-1 gap-6 px-5 py-6 sm:px-8 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-6">

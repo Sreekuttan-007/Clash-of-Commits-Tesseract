@@ -6,15 +6,16 @@ import { formatEth } from "@/lib/format";
 const LIVE = new Set<number>([Status.PendingApproval, Status.Open, Status.Triggered, Status.Submitted, Status.Paused]);
 
 function Stat({ icon: Icon, label, value, unit, note, chip }: { icon: LucideIcon; label: string; value: string; unit?: string; note: string; chip: string }) {
+  // A <dl> group may hold only <dt>/<dd>, so the icon lives inside the term, positioned in the corner.
   return (
-    <div className="panel flex flex-col px-4 py-3.5">
-      <div className="flex items-start justify-between gap-3">
-        <dt className="pt-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{label}</dt>
-        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${chip}`}>
-          <Icon className="h-4 w-4" aria-hidden />
+    <div className="panel relative flex flex-col px-4 py-3.5">
+      <dt className="pr-10 pt-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+        {label}
+        <span aria-hidden className={`absolute right-4 top-3.5 grid h-8 w-8 place-items-center rounded-lg ${chip}`}>
+          <Icon className="h-4 w-4" />
         </span>
-      </div>
-      <dd className="-mt-1 font-display text-2xl font-bold tabular-nums tracking-tight">
+      </dt>
+      <dd className="mt-1 font-display text-2xl font-bold tabular-nums tracking-tight">
         {value}
         {unit && <span className="ml-1 text-sm font-semibold text-muted">{unit}</span>}
       </dd>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityEntry } from "@/hooks/activity";
-import { cascadeFromActivity, cascadeFromPreview } from "./cascade";
+import { cascadeFromActivity, cascadeFromPreview, cascadeSignature } from "./cascade";
 import { ActionKind, Status, StepKind, TriggerKind, type Commitment, type Ecosystem } from "./domain";
 
 const UP = "0xaa" as const;
@@ -89,5 +89,19 @@ describe("cascadeFromActivity", () => {
       now,
     )!;
     expect(c.steps.map((s) => s.commitmentId)).toEqual([1]);
+  });
+});
+
+describe("cascadeSignature", () => {
+  const now = 100_000;
+  it("changes when more events of the same transaction arrive", () => {
+    const first = cascadeFromActivity([entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, now - 100)], eco, now)!;
+    const later = cascadeFromActivity(
+      [entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, now - 100), entry("CommitmentExecuted", { id: 2n, amount: 3n, depth: 1 }, 2, now - 10)],
+      eco,
+      now,
+    )!;
+    expect(cascadeSignature(first)).not.toBe(cascadeSignature(later));
+    expect(cascadeSignature(later)).toBe(cascadeSignature({ ...later }));
   });
 });

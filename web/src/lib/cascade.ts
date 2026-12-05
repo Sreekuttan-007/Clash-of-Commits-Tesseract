@@ -108,3 +108,12 @@ export function cascadeFromActivity(entries: readonly ActivityEntry[] | undefine
   const cascade = finish(drafts, eco, undefined, "live");
   return cascade && { ...cascade, txHash: latest.txHash };
 }
+
+/**
+ * Identifies what a live cascade has shown so far. Events of one transaction can arrive in several
+ * batches; when more steps of the same transaction turn up, the signature changes and it plays again
+ * in full.
+ */
+export function cascadeSignature(cascade: Cascade): string {
+  return `${cascade.txHash ?? "preview"}:${cascade.steps.length}`;
+}

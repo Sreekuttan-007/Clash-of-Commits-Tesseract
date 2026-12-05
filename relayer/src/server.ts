@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { verifySignature } from "./hmac.js";
 import { InvalidFacts, MAX_FACTS_LENGTH, type Explainer } from "./explain.js";
 import type { Logger } from "./logger.js";
+import { createRateLimiter, type RateLimiter } from "./rateLimit.js";
 import { DEMO_REPOSITORIES, buildSimulation, sendSignedWebhook, type DemoRepository, type SimulationKind } from "./simulate.js";
 import type { DeliveryStore } from "./store.js";
 
@@ -18,6 +19,8 @@ export interface ServerOptions {
   demo?: { baseUrl: string };
   /** Enables POST /explain (the graph's AI helper). Absent when no GROQ_API_KEY is set. */
   explain?: Explainer;
+  /** Caps /explain calls per client address, so the endpoint cannot drain the model quota. */
+  explainLimiter?: RateLimiter;
   maxBodyBytes?: number;
   now?: () => number;
 }
@@ -118,19 +121,37 @@ export function createRelayerServer(options: ServerOptions): Server {
     sendJson(response, result.status === 202 ? 200 : 502, result);
   }
 
+  const explainLimiter = options.explainLimiter ?? createRateLimiter({ capacity: 20, windowMs: 60_000 });
+
   async function handleExplain(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (!options.explain) return sendJson(response, 503, { error: "AI helper not configured" });
+    // A browser on another site cannot use this relayer's model key; curl is covered by the rate limit.
+    const origin = header(request, "origin");
+    if (origin && options.corsOrigin !== "*" && origin !== options.corsOrigin) return sendJson(response, 403, { error: "origin not allowed" });
+    if (!explainLimiter.take(request.socket.remoteAddress ?? "unknown")) {
+      response.setHeader("retry-after", "10");
+      return sendJson(response, 429, { error: "too many requests" });
+    }
+
+    let raw: Buffer;
+    try {
+      raw = await readRawBody(request, MAX_FACTS_LENGTH * 4);
+    } catch (error) {
+      if (error instanceof BodyTooLarge) return sendJson(response, 413, { error: "body too large" });
+      throw error;
+    }
     let facts: unknown;
     try {
-      facts = (JSON.parse((await readRawBody(request, MAX_FACTS_LENGTH * 4)).toString("utf8") || "{}") as { facts?: unknown }).facts;
+      facts = (JSON.parse(raw.toString("utf8") || "{}") as { facts?: unknown }).facts;
     } catch {
       return sendJson(response, 400, { error: "body must be JSON" });
     }
     if (typeof facts !== "string") return sendJson(response, 400, { error: "facts must be a string" });
+
     try {
       sendJson(response, 200, { text: await options.explain(facts) });
     } catch (error) {
-      if (error instanceof InvalidFacts || error instanceof BodyTooLarge) return sendJson(response, 400, { error: error.message || "body too large" });
+      if (error instanceof InvalidFacts) return sendJson(response, 400, { error: error.message });
       log.warn("explain failed", { error: error instanceof Error ? error.message : String(error) });
       sendJson(response, 502, { error: "AI helper unavailable" });
     }

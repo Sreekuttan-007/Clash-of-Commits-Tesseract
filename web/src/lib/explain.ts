@@ -2,12 +2,16 @@ import { ACTION_LABEL, SEVERITY_LABEL, Status, TriggerKind, type Ecosystem } fro
 import { formatEth } from "./format";
 import { parseNodeId } from "./graph";
 
+/** Names come from a public registry; cap them so one cannot flood the model's input. */
+const MAX_NAME = 60;
+const clip = (text: string) => (text.length > MAX_NAME ? `${text.slice(0, MAX_NAME)}…` : text);
+
 const STATUS_NAME = Object.fromEntries(Object.entries(Status).map(([name, value]) => [value, name])) as Record<number, string>;
 
 /** Plain facts about one graph node, read from chain state. This is all the AI helper is told. */
 export function nodeFacts(eco: Ecosystem, nodeId: string): string | undefined {
   const target = parseNodeId(nodeId);
-  const name = (id: string) => eco.projects.find((p) => p.id === id)?.name ?? "an unknown project";
+  const name = (id: string) => clip(eco.projects.find((p) => p.id === id)?.name ?? "an unknown project");
 
   if (target.type === "project") {
     const project = eco.projects.find((p) => p.id === target.id);
@@ -17,7 +21,7 @@ export function nodeFacts(eco: Ecosystem, nodeId: string): string | undefined {
     const funded = eco.commitments.filter((c) => c.projectId === project.id);
     const locked = funded.reduce((sum, c) => sum + c.escrow, 0n);
     return [
-      `Project ${project.name}.`,
+      `Project ${clip(project.name)}.`,
       `Depends on: ${upstream.join(", ") || "nothing"}.`,
       `Used by: ${downstream.join(", ") || "nothing"}.`,
       `${funded.length} commitment(s) fund it, ${formatEth(locked)} ETH in escrow.`,

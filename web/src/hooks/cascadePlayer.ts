@@ -64,8 +64,9 @@ export function useCascadePlayer() {
     [start],
   );
 
+  // Replay restarts the cascade on screen at once, even mid-playback.
   const replay = useCallback(() => {
-    if (state && !busy.current) start(state.cascade);
+    if (state) start(state.cascade);
   }, [state, start]);
 
   // When a cascade has played and held, start the next one or leave the result on screen.

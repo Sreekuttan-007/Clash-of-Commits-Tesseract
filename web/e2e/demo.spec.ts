@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signIn } from "./signIn";
 
 // Set SHOT_DIR to also save a screenshot at each step (useful for the README).
 const shot = async (page: Page, name: string) => {
@@ -13,11 +14,10 @@ async function actAs(page: Page, persona: string) {
 const row = (page: Page, name: RegExp) => page.getByRole("row", { name });
 
 test("the demo flow: release, claim, approve, cascade, withdraw", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Continue with demo wallet" }).click();
+  await signIn(page);
 
   // 1. The ecosystem graph: one upstream library and two dependents.
-  await expect(page.getByRole("heading", { name: "Kascade" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kascade: Ecosystem" })).toBeVisible();
   const table = page.getByRole("table", { name: /projects, their dependencies/i });
   await expect(table).toContainText("acme/lib-a");
   await expect(table).toContainText("depends on lib-a");

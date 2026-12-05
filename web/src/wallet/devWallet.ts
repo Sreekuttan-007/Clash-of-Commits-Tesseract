@@ -1,4 +1,5 @@
 import { createConnector } from "wagmi";
+import { isDevSignedIn, setDevSignedIn } from "./devSession";
 import type { Wallet } from "@rainbow-me/rainbowkit";
 import { getAddress, numberToHex, type Address, type EIP1193RequestFn } from "viem";
 
@@ -89,12 +90,12 @@ export function devWalletConnector(options: DevWalletOptions) {
       type: "kascade-dev",
       async setup() {},
       async connect() {
-        setSignedOut(false);
+        setDevSignedIn(true);
         return { accounts: [provider.active], chainId: options.chainId } as never;
       },
       async disconnect() {
-        // Remember a sign-out, so a page reload does not quietly sign the demo wallet back in.
-        setSignedOut(true);
+        // Remember the sign-out, so a page reload does not quietly sign the demo wallet back in.
+        setDevSignedIn(false);
       },
       async getAccounts() {
         return [provider.active];
@@ -106,7 +107,8 @@ export function devWalletConnector(options: DevWalletOptions) {
         return provider;
       },
       async isAuthorized() {
-        return !signedOut();
+        // Only reconnect a session the person started; never sign a first-time visitor in silently.
+        return isDevSignedIn();
       },
       onAccountsChanged(accounts: string[]) {
         config.emitter.emit("change", { accounts: accounts.map((a) => getAddress(a)) });
@@ -117,25 +119,6 @@ export function devWalletConnector(options: DevWalletOptions) {
       },
     };
   });
-}
-
-const SIGNED_OUT_KEY = "kascade:dev-signed-out";
-
-function signedOut(): boolean {
-  try {
-    return localStorage.getItem(SIGNED_OUT_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function setSignedOut(value: boolean): void {
-  try {
-    if (value) localStorage.setItem(SIGNED_OUT_KEY, "1");
-    else localStorage.removeItem(SIGNED_OUT_KEY);
-  } catch {
-    // storage blocked: sign-out lasts for this page only
-  }
 }
 
 /** The dev wallet as a RainbowKit wallet, so it appears in the connect dialog. */

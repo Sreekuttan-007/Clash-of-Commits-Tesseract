@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { signIn } from "./signIn";
 import { expect, test } from "@playwright/test";
 
 // Full-page WCAG 2.1 AA scan of every tab in a real browser, including colour contrast,
@@ -8,9 +9,8 @@ const TABS = ["Ecosystem", "Create", "Bounty board", "Activity"] as const;
 for (const theme of ["dark", "light"] as const) {
   test(`every tab passes axe (WCAG 2.1 AA) in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("kascade:theme", t), theme);
-    await page.goto("/");
-    await page.getByRole("button", { name: "Continue with demo wallet" }).click();
-    await expect(page.getByRole("heading", { name: "Kascade" })).toBeVisible();
+    await signIn(page);
+    await expect(page.getByRole("heading", { name: "Kascade: Ecosystem" })).toBeVisible();
 
     for (const tab of TABS) {
       await page.getByRole("tab", { name: tab }).click();

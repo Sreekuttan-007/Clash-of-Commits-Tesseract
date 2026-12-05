@@ -16,11 +16,17 @@ const PULSE_MS = 900;
 function hasWebGL(): boolean {
   try {
     const canvas = document.createElement("canvas");
-    return !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    // Release the probe context at once: browsers cap live contexts and drop the oldest.
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
   } catch {
     return false;
   }
 }
+
+/** Remembered for this tab, so the app can warn if a different wallet connects. */
+export const TYPED_ADDRESS_KEY = "kascade:typed-address";
 
 const POINTS = [
   { icon: GitBranch, text: "Funding that follows your dependency graph" },
@@ -186,7 +192,13 @@ export function LoginPage() {
                 className={`h-11 w-full rounded-xl border bg-bg px-3.5 font-mono text-sm text-fg placeholder:text-muted/70 ${showError ? "border-bad" : "border-line"}`}
               />
               <p id="wallet-address-hint" className={`mt-1.5 text-xs ${showError ? "text-bad" : "text-muted"}`} aria-live="polite">
-                {showError ? "That is not a valid Ethereum address." : ready ? "Chain linked. Connect this wallet to continue." : `${hex} of ${ADDRESS_HEX_LENGTH} characters linked`}
+                {showError
+                  ? "That is not a valid Ethereum address."
+                  : ready
+                    ? "Chain linked. Connect this wallet to continue."
+                    : hex > 0
+                      ? `${hex} of ${ADDRESS_HEX_LENGTH} characters linked`
+                      : "Optional. Type or paste your address to link the chain."}
               </p>
             </div>
 
@@ -194,9 +206,18 @@ export function LoginPage() {
               {({ openConnectModal, mounted }) => (
                 <button
                   type="button"
-                  onClick={openConnectModal}
-                  disabled={!mounted || !ready}
-                  className={`flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-cyan text-sm font-semibold text-bg shadow-sm transition-all hover:bg-cyan/90 disabled:cursor-not-allowed disabled:opacity-45 ${ready ? "ring-4 ring-cyan/20" : ""}`}
+                  onClick={() => {
+                    try {
+                      if (valid) sessionStorage.setItem(TYPED_ADDRESS_KEY, address.trim());
+                      else sessionStorage.removeItem(TYPED_ADDRESS_KEY);
+                    } catch {
+                      // storage blocked: no mismatch warning, sign-in still works
+                    }
+                    openConnectModal();
+                  }}
+                  // Always available: typing an address is optional and only plays the animation.
+                  disabled={!mounted}
+                  className={`flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-cyan text-sm font-semibold text-bg shadow-sm transition-all hover:bg-cyan/90 disabled:opacity-45 ${ready ? "ring-4 ring-cyan/25" : ""}`}
                 >
                   <Wallet className="h-4 w-4" aria-hidden />
                   {ready ? `Connect ${shortAddress(address.trim() as `0x${string}`)}` : "Connect wallet"}

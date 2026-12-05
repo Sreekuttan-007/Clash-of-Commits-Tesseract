@@ -36,6 +36,11 @@ describe("nodeFacts", () => {
     expect(facts).toContain("Status: Open.");
   });
 
+  it("caps long project names", () => {
+    const long = { ...eco, projects: [{ ...eco.projects[0]!, name: "x".repeat(500) }, eco.projects[1]!] };
+    expect(nodeFacts(long, `p:${A}`)!.length).toBeLessThan(200);
+  });
+
   it("returns undefined for an unknown node", () => {
     expect(nodeFacts(eco, "c:99")).toBeUndefined();
   });

@@ -72,8 +72,11 @@ function Burst({ path, particles: p, reduce }: { path: string; particles: EdgePa
     return () => timers.forEach(clearTimeout);
   }, [p.key]);
 
+  // Reduced motion: money that moved keeps a static lit trail; a passing signal shows nothing.
+  if (reduce && p.fadeOut) return null;
+
   return (
-    <g ref={group} key={p.key} aria-hidden>
+    <g ref={group} aria-hidden>
       {/* The trail lights up as the burst passes and stays lit for the rest of the cascade. */}
       <path d={path} fill="none" stroke={p.color} strokeWidth={p.width} strokeLinecap="round" opacity={reduce ? 0.6 : 0} style={{ filter: `drop-shadow(0 0 4px ${p.color})` }}>
         {!reduce && <animate attributeName="opacity" values={p.fadeOut ? "0;0.9;0" : "0;0.85;0.55"} dur={`${travel + (p.fadeOut ? 0.9 : 0.3)}s`} begin="indefinite" fill="freeze" data-delay={p.delayMs} />}

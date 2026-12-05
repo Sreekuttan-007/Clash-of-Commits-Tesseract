@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signIn } from "./signIn";
 
 // The circuit breaker needs a freshly seeded chain whose grants have not yet been paid, so this
 // scenario is separate from the main demo flow and only runs when asked:
@@ -17,8 +18,7 @@ async function actAs(page: Page, persona: string) {
 const row = (page: Page, name: RegExp) => page.getByRole("row", { name });
 
 test("a security advisory pauses grants, funds a patch bounty, and resumes them", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Continue with demo wallet" }).click();
+  await signIn(page);
   await expect(row(page, /Commitment #3/)).toContainText("Armed");
 
   await page.getByRole("button", { name: "Publish security advisory" }).click();

@@ -1,4 +1,5 @@
 import { encodePacked, keccak256, padHex, type Hex } from "viem";
+import { z } from "zod";
 
 /** Mirrors `EventKind` in contracts/src/Types.sol. */
 export const EventKind = { Release: 0, Advisory: 1 } as const;
@@ -82,77 +83,88 @@ export function classifyRelease(tag: string, notes = ""): Severity {
 type Json = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
-const asRecord = (value: unknown): Json | undefined => (isRecord(value) ? value : undefined);
-const asString = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+
 /** Parses an ISO-8601 timestamp into unix seconds, or undefined if it is absent or invalid. */
-const asUnixSeconds = (value: unknown): number | undefined => {
+const asUnixSeconds = (value: string | null | undefined): number | undefined => {
   const millis = typeof value === "string" ? Date.parse(value) : Number.NaN;
   return Number.isNaN(millis) ? undefined : Math.floor(millis / 1000);
 };
-const asId = (value: unknown): bigint | undefined =>
-  typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? BigInt(value) : undefined;
 
-function repositoryOf(payload: Json): { id: bigint; fullName: string } | undefined {
-  const repository = asRecord(payload.repository);
-  const id = asId(repository?.id);
-  const fullName = asString(repository?.full_name);
-  return id !== undefined && fullName !== undefined ? { id, fullName } : undefined;
-}
+// ---- Webhook payload schemas: only the fields Kascade reads, validated at the boundary. ----
+
+/** GitHub's numeric ids: positive, exact in a JS number, carried as bigint for the contract. */
+const GitHubId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER).transform((n) => BigInt(n));
+
+const RepositorySchema = z.object({ id: GitHubId, full_name: z.string().min(1) });
+
+const ReleasePayloadSchema = z.object({
+  repository: RepositorySchema,
+  release: z.object({
+    id: GitHubId,
+    tag_name: z.string().min(1),
+    name: z.string().nullish(),
+    body: z.string().nullish(),
+    draft: z.boolean().optional(),
+    prerelease: z.boolean().optional(),
+    immutable: z.boolean().optional(),
+    published_at: z.string().nullish(),
+  }),
+});
+
+const AdvisorySchema = z.object({ ghsa_id: z.string().min(1), published_at: z.string().nullish() });
 
 const ignored = (reason: string): Classification => ({ type: "ignored", reason });
+const actionOf = (payload: Json) => (typeof payload.action === "string" ? payload.action : undefined);
 
 function classifyReleaseEvent(payload: Json): Classification {
-  const action = asString(payload.action);
+  const action = actionOf(payload);
   // `published` is a new release; `released` is a pre-release promoted to a full release.
   // `created` and `edited` fire for drafts and for tweaks to notes, and must not trigger money.
-  if (action !== "published" && action !== "released") return ignored(`release action "${action}" is not actionable`);
+  if (action !== "published" && action !== "released") return ignored(`release action "${action ?? "none"}" is not actionable`);
 
-  const release = asRecord(payload.release);
-  const repository = repositoryOf(payload);
-  const releaseId = asId(release?.id);
-  const tag = asString(release?.tag_name);
-  if (!release || !repository || releaseId === undefined || !tag) return ignored("malformed release payload");
+  const parsed = ReleasePayloadSchema.safeParse(payload);
+  if (!parsed.success) return ignored("malformed release payload");
+  const { repository, release } = parsed.data;
 
   if (release.draft === true) return ignored("draft release");
   // A pre-release is announced as `published` and later promoted with `released`; acting on the
   // first would consume the event id and block the real release.
   if (release.prerelease === true) return ignored("pre-release");
 
-  const notes = `${asString(release.name) ?? ""}\n${asString(release.body) ?? ""}`;
+  const notes = `${release.name ?? ""}\n${release.body ?? ""}`;
   return {
     type: "event",
     event: {
       kind: EventKind.Release,
-      severity: classifyRelease(tag, notes),
+      severity: classifyRelease(release.tag_name, notes),
       repoId: repository.id,
-      repoFullName: repository.fullName,
-      eventId: eventIdFor(EventKind.Release, repository.id, releaseId),
-      tag,
-      immutable: typeof release.immutable === "boolean" ? release.immutable : undefined,
+      repoFullName: repository.full_name,
+      eventId: eventIdFor(EventKind.Release, repository.id, release.id),
+      tag: release.tag_name,
+      immutable: release.immutable,
       occurredAt: asUnixSeconds(release.published_at),
     },
   };
 }
 
 function classifyAdvisory(payload: Json, key: "repository_advisory" | "security_advisory"): Classification {
-  if (asString(payload.action) !== "published") return ignored(`${key} action is not "published"`);
+  if (actionOf(payload) !== "published") return ignored(`${key} action is not "published"`);
 
-  const advisory = asRecord(payload[key]);
-  const ghsaId = asString(advisory?.ghsa_id);
-  if (!ghsaId) return ignored("advisory without a GHSA id");
+  const advisory = AdvisorySchema.safeParse(payload[key]);
+  if (!advisory.success) return ignored("advisory without a GHSA id");
 
-  const repository = repositoryOf(payload);
-  if (!repository) return ignored("advisory is not tied to a repository");
+  const repository = RepositorySchema.safeParse(payload.repository);
+  if (!repository.success) return ignored("advisory is not tied to a repository");
 
   return {
     type: "event",
     event: {
       kind: EventKind.Advisory,
       severity: Severity.Critical, // every published advisory pauses grants, whatever its CVSS band
-      repoId: repository.id,
-      repoFullName: repository.fullName,
-      eventId: eventIdFor(EventKind.Advisory, repository.id, ghsaId),
-      occurredAt: asUnixSeconds(advisory?.published_at),
+      repoId: repository.data.id,
+      repoFullName: repository.data.full_name,
+      eventId: eventIdFor(EventKind.Advisory, repository.data.id, advisory.data.ghsa_id),
+      occurredAt: asUnixSeconds(advisory.data.published_at),
     },
   };
 }

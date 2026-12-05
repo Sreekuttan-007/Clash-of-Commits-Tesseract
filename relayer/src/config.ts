@@ -26,6 +26,12 @@ export interface RelayerConfig {
 
 const MIN_SECRET_LENGTH = 16;
 
+/** An optional setting: unset and empty (`NAME=` in .env) both mean "not configured". */
+function optional(env: NodeJS.ProcessEnv, name: string): string | undefined {
+  const value = env[name]?.trim();
+  return value === "" ? undefined : value;
+}
+
 function required(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name];
   if (!value) throw new Error(`Missing environment variable ${name}. Copy .env.example to .env.`);
@@ -88,10 +94,10 @@ export function loadConfig(env: NodeJS.ProcessEnv, deploymentsDir: string): Rela
     adapter: adapterAddress(env, chainId, deploymentsDir),
     dbPath: env.RELAYER_DB_PATH ?? "relayer.sqlite",
     demoMode: env.DEMO_MODE === "true",
-    githubToken: env.GITHUB_TOKEN || undefined,
+    githubToken: optional(env, "GITHUB_TOKEN"),
     corsOrigin: env.WEB_ORIGIN ?? "http://localhost:5173",
-    groqApiKey: env.GROQ_API_KEY || undefined,
-    groqModel: env.GROQ_MODEL || undefined,
+    groqApiKey: optional(env, "GROQ_API_KEY"),
+    groqModel: optional(env, "GROQ_MODEL"),
     eventTtlSeconds: integer(env, "EVENT_TTL_SECONDS", 600),
   };
 }

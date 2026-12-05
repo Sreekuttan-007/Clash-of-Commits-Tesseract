@@ -3,11 +3,11 @@ import { hashTypedData, type Address, type Hex } from "viem";
 import type { UpstreamEvent } from "./events.js";
 
 /** Must match the `EIP712(name, version)` arguments in contracts/src/EventAdapter.sol. */
-export const EIP712_NAME = "Kascade EventAdapter";
-export const EIP712_VERSION = "1";
+const EIP712_NAME = "Kascade EventAdapter";
+const EIP712_VERSION = "1";
 
 /** Must match `UPSTREAM_EVENT_TYPEHASH` in contracts/src/EventAdapter.sol, field for field. */
-export const UPSTREAM_EVENT_TYPES = {
+const UPSTREAM_EVENT_TYPES = {
   UpstreamEvent: [
     { name: "eventId", type: "bytes32" },
     { name: "kind", type: "uint8" },

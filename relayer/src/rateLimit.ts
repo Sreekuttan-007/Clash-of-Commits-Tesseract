@@ -27,7 +27,7 @@ export function createRateLimiter({
       bucket.at = t;
       buckets.delete(key); // re-insert so the map stays ordered oldest-first
       buckets.set(key, bucket);
-      if (buckets.size > maxKeys) buckets.delete(buckets.keys().next().value as string);
+      if (buckets.size > maxKeys) buckets.delete(buckets.keys().next().value!);
       if (bucket.tokens < 1) return false;
       bucket.tokens -= 1;
       return true;

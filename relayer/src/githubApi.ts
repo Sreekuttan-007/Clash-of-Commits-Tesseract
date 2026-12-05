@@ -59,7 +59,7 @@ export class GitHubTagResolver implements TagResolver {
  * Returns a stable fake SHA per repository and tag. Never used when DEMO_MODE is off.
  */
 export class DemoTagResolver implements TagResolver {
-  async resolveTagCommit(repoFullName: string, tag: string): Promise<string> {
-    return keccak256(toBytes(`${repoFullName}@${tag}`)).slice(2, 42);
+  resolveTagCommit(repoFullName: string, tag: string): Promise<string> {
+    return Promise.resolve(keccak256(toBytes(`${repoFullName}@${tag}`)).slice(2, 42));
   }
 }

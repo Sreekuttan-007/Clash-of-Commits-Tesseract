@@ -3,6 +3,8 @@
  * The API key stays on the relayer; the browser only ever sees the answer.
  */
 
+import { sanitizeForPrompt } from "./promptGuard.js";
+
 export const MAX_FACTS_LENGTH = 2_000;
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const CACHE_LIMIT = 200;
@@ -33,7 +35,7 @@ export function createExplainer({ apiKey, model = DEFAULT_MODEL, fetchImpl = fet
   const cache = new Map<string, string>();
 
   return async (facts) => {
-    const trimmed = facts.trim();
+    const trimmed = sanitizeForPrompt(facts);
     if (!trimmed || trimmed.length > MAX_FACTS_LENGTH) throw new InvalidFacts(`facts must be 1-${MAX_FACTS_LENGTH} characters`);
 
     const cached = cache.get(trimmed);
@@ -67,7 +69,7 @@ export function createExplainer({ apiKey, model = DEFAULT_MODEL, fetchImpl = fet
     if (!text) throw new Error("Groq returned no text");
 
     cache.set(trimmed, text);
-    if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value as string);
+    if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
     return text;
   };
 }

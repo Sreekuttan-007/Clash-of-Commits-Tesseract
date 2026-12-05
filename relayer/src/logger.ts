@@ -13,4 +13,6 @@ export const jsonLogger: Logger = {
   error: (message, fields) => console.error(JSON.stringify({ level: "error", message, ...fields })),
 };
 
-export const silentLogger: Logger = { info() {}, warn() {}, error() {} };
+/** Does nothing: for tests, where log output would only be noise. */
+const ignore = (): void => undefined;
+export const silentLogger: Logger = { info: ignore, warn: ignore, error: ignore };

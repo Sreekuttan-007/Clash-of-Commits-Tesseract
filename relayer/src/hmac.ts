@@ -21,7 +21,7 @@ export function verifySignature(rawBody: Buffer, header: string | undefined, sec
   const match = header === undefined ? null : SIGNATURE_FORMAT.exec(header);
   if (!match || secrets.length === 0) return false;
 
-  const received = Buffer.from(match[1] as string, "hex");
+  const received = Buffer.from(match[1]!, "hex");
   let valid = false;
   for (const secret of secrets) {
     if (secret.length === 0) continue;

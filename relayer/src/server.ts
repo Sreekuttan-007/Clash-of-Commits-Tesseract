@@ -3,7 +3,8 @@ import { verifySignature } from "./hmac.js";
 import { InvalidFacts, MAX_FACTS_LENGTH, type Explainer } from "./explain.js";
 import type { Logger } from "./logger.js";
 import { createRateLimiter, type RateLimiter } from "./rateLimit.js";
-import { DEMO_REPOSITORIES, buildSimulation, sendSignedWebhook, type DemoRepository, type SimulationKind } from "./simulate.js";
+import { ExplainBodySchema, SimulateBodySchema, parseBody } from "./requests.js";
+import { buildSimulation, sendSignedWebhook } from "./simulate.js";
 import type { DeliveryStore } from "./store.js";
 
 export interface ServerOptions {
@@ -106,18 +107,12 @@ export function createRelayerServer(options: ServerOptions): Server {
   async function handleSimulation(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (!demo) return sendJson(response, 404, { error: "not found" });
 
-    const body = JSON.parse((await readRawBody(request, maxBody)).toString("utf8") || "{}") as {
-      kind?: SimulationKind;
-      repo?: string;
-    };
-    const repo = (body.repo ?? "acme/lib-a") as DemoRepository;
-    if ((body.kind !== "release" && body.kind !== "advisory") || !(repo in DEMO_REPOSITORIES)) {
-      return sendJson(response, 400, { error: "kind must be release|advisory and repo a demo repository" });
-    }
+    const body = parseBody(await readRawBody(request, maxBody), SimulateBodySchema);
+    if (!body.ok) return sendJson(response, 400, { error: `${body.error} (kind must be release|advisory, repo a demo repository)` });
 
     // A real webhook: signed with the current secret and sent over HTTP to our own receiver.
-    const webhook = buildSimulation(body.kind, repo, now());
-    const result = await sendSignedWebhook(`${demo.baseUrl}/webhooks/github`, secrets[0] as string, webhook);
+    const webhook = buildSimulation(body.data.kind, body.data.repo, now());
+    const result = await sendSignedWebhook(`${demo.baseUrl}/webhooks/github`, secrets[0]!, webhook);
     sendJson(response, result.status === 202 ? 200 : 502, result);
   }
 
@@ -140,16 +135,11 @@ export function createRelayerServer(options: ServerOptions): Server {
       if (error instanceof BodyTooLarge) return sendJson(response, 413, { error: "body too large" });
       throw error;
     }
-    let facts: unknown;
-    try {
-      facts = (JSON.parse(raw.toString("utf8") || "{}") as { facts?: unknown }).facts;
-    } catch {
-      return sendJson(response, 400, { error: "body must be JSON" });
-    }
-    if (typeof facts !== "string") return sendJson(response, 400, { error: "facts must be a string" });
+    const body = parseBody(raw, ExplainBodySchema);
+    if (!body.ok) return sendJson(response, 400, { error: body.error });
 
     try {
-      sendJson(response, 200, { text: await options.explain(facts) });
+      sendJson(response, 200, { text: await options.explain(body.data.facts) });
     } catch (error) {
       if (error instanceof InvalidFacts) return sendJson(response, 400, { error: error.message });
       log.warn("explain failed", { error: error instanceof Error ? error.message : String(error) });
@@ -158,6 +148,12 @@ export function createRelayerServer(options: ServerOptions): Server {
   }
 
   return createServer((request, response) => {
+    // A JSON API: nothing here should ever be rendered, framed, sniffed as HTML or cached.
+    response.setHeader("x-content-type-options", "nosniff");
+    response.setHeader("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+    response.setHeader("x-frame-options", "DENY");
+    response.setHeader("referrer-policy", "no-referrer");
+    response.setHeader("cache-control", "no-store");
     response.setHeader("access-control-allow-origin", options.corsOrigin);
     response.setHeader("access-control-allow-headers", "content-type");
     response.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");

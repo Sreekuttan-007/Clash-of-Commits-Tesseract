@@ -17,7 +17,11 @@ export interface ServerOptions {
   /** Origin allowed to call the read and demo endpoints from a browser. */
   corsOrigin: string;
   /** Enables POST /dev/simulate. Never enable on a public deployment. */
-  demo?: { baseUrl: string };
+  demo?: {
+    baseUrl: string;
+    /** Rolls a local chain back to its freshly seeded state. Absent when the chain cannot snapshot. */
+    reset?: () => Promise<void>;
+  };
   /** Enables POST /explain (the graph's AI helper). Absent when no GROQ_API_KEY is set. */
   explain?: Explainer;
   /** Caps /explain calls per client address, so the endpoint cannot drain the model quota. */
@@ -32,6 +36,9 @@ const EXPLAIN_RATE_WINDOW_MS = 60_000;
 const RETRY_AFTER_SECONDS = 10;
 /** Room for the largest valid facts string once JSON-escaped. */
 const MAX_EXPLAIN_BODY_BYTES = MAX_FACTS_LENGTH * 4;
+
+/** Paths a browser may call cross-origin; their CORS preflight is answered with 204. */
+const CORS_PATHS = new Set(["/dev/simulate", "/dev/reset", "/deliveries", "/explain"]);
 
 /** Why a request was turned away, as an HTTP status and a short message. */
 interface Refusal {
@@ -118,6 +125,16 @@ export function createRelayerServer(options: ServerOptions): Server {
     sendJson(response, 202, { accepted: true, duplicate: !isNew, deliveryId });
   }
 
+  /** POST /dev/reset: back to the seeded demo, with an empty delivery queue. */
+  async function handleReset(response: ServerResponse): Promise<void> {
+    if (!demo) return sendJson(response, 404, { error: "not found" });
+    if (!demo.reset) return sendJson(response, 501, { error: "this chain cannot be reset (snapshots unsupported)" });
+    await demo.reset();
+    store.clear();
+    log.info("demo reset to the seeded state");
+    sendJson(response, 200, { ok: true });
+  }
+
   async function handleSimulation(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (!demo) return sendJson(response, 404, { error: "not found" });
 
@@ -175,6 +192,18 @@ export function createRelayerServer(options: ServerOptions): Server {
     }
   }
 
+  type Handler = (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
+  /** Every route the relayer answers. Anything else is a 404. */
+  const routes: Record<string, Handler> = {
+    "POST /webhooks/github": handleWebhook,
+    "POST /explain": handleExplain,
+    "POST /dev/reset": (_request, response) => handleReset(response),
+    "POST /dev/simulate": handleSimulation,
+    "GET /deliveries": (_request, response) =>
+      sendJson(response, 200, { deliveries: store.recent(20), counts: store.countByStatus() }),
+    "GET /healthz": (_request, response) => sendJson(response, 200, { ok: true }),
+  };
+
   return createServer((request, response) => {
     // A JSON API: nothing here should ever be rendered, framed, sniffed as HTML or cached.
     response.setHeader("x-content-type-options", "nosniff");
@@ -187,26 +216,14 @@ export function createRelayerServer(options: ServerOptions): Server {
     response.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
 
     const route = `${request.method} ${new URL(request.url ?? "/", "http://relayer").pathname}`;
+    const handler = routes[route];
     const run = async (): Promise<void> => {
-      switch (route) {
-        case "OPTIONS /dev/simulate":
-        case "OPTIONS /deliveries":
-        case "OPTIONS /explain":
-          response.writeHead(204).end();
-          return;
-        case "POST /webhooks/github":
-          return handleWebhook(request, response);
-        case "POST /explain":
-          return handleExplain(request, response);
-        case "POST /dev/simulate":
-          return handleSimulation(request, response);
-        case "GET /deliveries":
-          return sendJson(response, 200, { deliveries: store.recent(20), counts: store.countByStatus() });
-        case "GET /healthz":
-          return sendJson(response, 200, { ok: true });
-        default:
-          return sendJson(response, 404, { error: "not found" });
+      if (handler) return handler(request, response);
+      if (request.method === "OPTIONS" && CORS_PATHS.has(route.slice("OPTIONS ".length))) {
+        response.writeHead(204).end();
+        return;
       }
+      sendJson(response, 404, { error: "not found" });
     };
 
     run().catch((error: unknown) => {

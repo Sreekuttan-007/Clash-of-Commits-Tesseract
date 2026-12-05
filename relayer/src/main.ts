@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createPublicClient, http } from "viem";
 import { createViemSubmitter } from "./chain.js";
 import { loadConfig } from "./config.js";
+import { createChainReset } from "./demoReset.js";
 import { createExplainer } from "./explain.js";
 import { eventAdapterAbi } from "./generated/abis.js";
 import { DemoTagResolver, GitHubTagResolver } from "./githubApi.js";
@@ -58,6 +59,14 @@ const worker = new Worker({
   eventTtlSeconds: config.eventTtlSeconds,
 });
 
+// Demo mode: snapshot the freshly seeded chain now, so the demo can be reset to it later.
+const chainReset = config.demoMode ? createChainReset(config.rpcUrl) : Promise.resolve(undefined);
+const resetDemo = async (): Promise<void> => {
+  const chain = await chainReset;
+  if (!chain) throw new Error("the chain cannot be reset");
+  await chain.reset();
+};
+
 const server = createRelayerServer({
   store,
   log,
@@ -65,7 +74,7 @@ const server = createRelayerServer({
   corsOrigin: config.corsOrigin,
   onAccepted: () => worker.wake(),
   explain: config.groqApiKey ? createExplainer({ apiKey: config.groqApiKey, model: config.groqModel }) : undefined,
-  demo: config.demoMode ? { baseUrl: `http://127.0.0.1:${config.port}` } : undefined,
+  demo: config.demoMode ? { baseUrl: `http://127.0.0.1:${config.port}`, reset: resetDemo } : undefined,
 });
 
 server.listen(config.port, () => {

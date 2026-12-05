@@ -126,6 +126,11 @@ export class DeliveryStore {
   }
 
   /** After a crash, deliveries left `processing` go back to `pending`. Returns how many. */
+  /** Forgets every delivery. Used by the demo reset, so the queue starts empty again. */
+  clear(): void {
+    this.db.exec("DELETE FROM deliveries");
+  }
+
   recoverInterrupted(now: number): number {
     const result = this.db
       .prepare(`UPDATE deliveries SET status = 'pending', updated_at = ? WHERE status = 'processing'`)

@@ -1,18 +1,21 @@
-# Weekly dependency updates, grouped per package so each package gets one pull request.
+# Dependabot watches every package, but opens no routine version-bump pull requests
+# (open-pull-requests-limit: 0). Security updates for known vulnerabilities are not capped by this
+# limit, and `npm audit` in CI fails the build on any moderate or worse advisory.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
-    groups: { root: { patterns: ["*"] } }
+    open-pull-requests-limit: 0
   - package-ecosystem: npm
     directory: /relayer
     schedule: { interval: weekly }
-    groups: { relayer: { patterns: ["*"] } }
+    open-pull-requests-limit: 0
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
-    groups: { web: { patterns: ["*"] } }
+    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    open-pull-requests-limit: 0

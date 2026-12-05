@@ -34,7 +34,7 @@ Every claim below points at the file or CI job that proves it. CI runs all of it
 | **Code quality** | TypeScript `strict` plus `noUncheckedIndexedAccess`, `noUnusedLocals/Parameters`, `noImplicitReturns`, `noImplicitOverride`. ESLint with the **type-aware** typescript-eslint presets (`recommendedTypeChecked` + `stylisticTypeChecked`) and React hooks rules, **zero warnings** enforced. Runtime **Zod** schemas at every boundary (webhooks, request bodies, `deployment.json`, relayer responses). `forge fmt` and Slither for Solidity. Logic lives in small pure modules and hooks, each with its own tests. | `npm run lint`, `web/eslint.config.js`, `relayer/src/events.ts`, `relayer/src/requests.ts`, `web/src/lib/schemas.ts` |
 | **Security** | No secrets in the repo or the browser; the model key stays on the relayer. HMAC-verified webhooks, EIP-712 signed events, on-chain replay and deadline checks. `/explain` is rate-limited per client, origin-checked, size-limited and schema-validated. Prompt-injection filter plus JSON-quoted facts before the model. Security headers on every relayer response; a hash-based Content-Security-Policy on the production web build. Slither: no high or medium findings. | [Security model](#security-model), `relayer/src/promptGuard.ts`, `relayer/src/rateLimit.ts`, `web/csp.ts` |
 | **Efficiency** | First-load JavaScript **313 kB gzipped**, held under a **330 kB budget** checked in CI. The signed-in workspace (graph, cascade animation, builder) and the 3D sign-in scene are code-split; the 3D scene waits for browser idle time. The graph rebuilds only when a pulse starts or ends. AI answers are cached, time out after 8 s and fall back to a deterministic summary. Gas snapshot checked in CI (3% tolerance). | `scripts/check-bundle.mjs`, `web/src/App.tsx`, `web/src/lib/idle.ts`, `web/src/hooks/useRecentPulses.ts`, `contracts/.gas-snapshot` |
-| **Testing** | **129** Foundry tests (unit, fuzz, invariant, reentrancy), **112** relayer tests (**92% line coverage**), **155** web unit/component tests (**98% line coverage of the logic layer**: `lib/`, pure hooks, wallet session), **20 property-based tests** with fast-check, **6** Playwright browser tests, and the 8-step live-chain scenario. | `npm test`, `npm run test:coverage --prefix relayer`, `npm run test:coverage --prefix web`, `web/src/lib/properties.test.ts`, `relayer/src/properties.test.ts`, `.github/workflows/ci.yml` |
+| **Testing** | **129** Foundry tests (unit, fuzz, invariant, reentrancy), **119** relayer tests (**92% line coverage**), **179** web unit/component tests (**98% line coverage of the logic layer**: `lib/`, pure hooks, wallet session), **20 property-based tests** with fast-check, **7** Playwright browser tests (including both guided-demo tracks), and the 8-step live-chain scenario. | `npm test`, `npm run test:coverage --prefix relayer`, `npm run test:coverage --prefix web`, `web/src/lib/properties.test.ts`, `relayer/src/properties.test.ts`, `.github/workflows/ci.yml` |
 | **Accessibility** | axe-core WCAG 2.1 A/AA scans **in a real browser** of the sign-in page and every tab, in **both themes** and on **desktop and phone** viewports, plus a no-horizontal-scroll check. Component-level axe tests, a contrast test computed from the design tokens, ARIA live regions for transactions, captions and the AI answer, a table alternative for the graph, keyboard navigation, `prefers-reduced-motion`. | `web/e2e/a11y.spec.ts`, `web/src/a11y.test.tsx`, `web/src/lib/theme.test.tsx` |
 
 ## GenAI integration
@@ -48,7 +48,11 @@ Clicking any node in the graph opens a short plain-English explanation of it. Th
 
 ## Demo walkthrough
 
-Run `npm run dev` (see [How to run](#how-to-run)), open <http://localhost:5173>, and use the **Act as** menu to play each persona. The seeded ecosystem is `acme/lib-a` (upstream) with `acme/project-b` and `acme/project-c` depending on it:
+Run `npm run dev` (see [How to run](#how-to-run)), open <http://localhost:5173> and choose **Continue with demo wallet**.
+
+**Guided demo (recommended for presenting).** The *Guided demo* panel at the top of the right-hand column runs the whole story one step at a time: two tracks (*Release cascade*, 8 steps, and *Security advisory*, 3 steps), each step with a sentence to say and a **Run** button that does it for real (it switches the demo wallet to the right persona, then sends the signed webhook or the transaction). Steps tick off from chain state, so doing a step by hand works too. **Reset demo** (click twice) reverts the local chain to the freshly seeded snapshot (`evm_revert`) and clears the relayer queue, so you can rehearse as often as you like. The presenter script is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md); `web/e2e/guided.spec.ts` runs both tracks in a real browser on every CI build.
+
+To drive it by hand instead, use the **Act as** menu to play each persona. The seeded ecosystem is `acme/lib-a` (upstream) with `acme/project-b` and `acme/project-c` depending on it:
 
 | # | Owner | When | Then |
 | --- | --- | --- | --- |
@@ -74,7 +78,7 @@ Run `npm run dev` (see [How to run](#how-to-run)), open <http://localhost:5173>,
 
 6. **Withdraw.** Recipients pull their own payments from the vault.
 
-**Circuit breaker.** On a fresh chain, press **Publish security advisory** first. Grants #2 and #3 pause and lend their escrow to patch bounty #4; approving the patch (as the lib-a maintainer) pays the contributor and resumes the grants.
+**Circuit breaker.** On a fresh chain (or after **Reset demo**), press **Publish security advisory** first. Grants #2 and #3 pause and lend their escrow to patch bounty #4; approving the patch (as the lib-a maintainer) pays the contributor and resumes the grants.
 
 ![Circuit breaker: grants paused, patch bounty funded](docs/screenshots/06-circuit-breaker.png)
 

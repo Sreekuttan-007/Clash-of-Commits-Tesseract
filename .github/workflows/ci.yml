@@ -69,7 +69,7 @@ jobs:
           node scripts/export-abis.mjs
           git diff --exit-code -- relayer/src/generated web/src/generated
       - name: Slither
-        uses: crytic/slither-action@v0.4.0
+        uses: crytic/slither-action@v0.4.2
         with:
           target: contracts/
           node-version: 22

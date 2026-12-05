@@ -29,10 +29,12 @@ function useExplanation(facts: string | undefined) {
 
 function LoadingDots() {
   return (
-    <p className="flex gap-1.5 py-1.5" aria-label="Loading">
+    <p className="flex gap-1.5 py-1.5">
+      <span className="sr-only">Loading</span>
       {LOADING_DOTS.map((i) => (
         <span
           key={i}
+          aria-hidden
           className="h-2 w-2 animate-bounce rounded-full bg-muted"
           style={{ animationDelay: `${i * DOT_STAGGER_MS}ms` }}
         />

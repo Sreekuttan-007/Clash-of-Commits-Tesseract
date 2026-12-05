@@ -51,18 +51,21 @@ export function WorkspaceHeader({ tab }: { tab: Tab }) {
 /** Phones have no sidebar: the same sections as a scrolling strip of tabs. */
 export function MobileTabs() {
   return (
-    <Tabs.List aria-label="Sections" className="flex gap-1 overflow-x-auto border-b border-line px-4 py-2 md:hidden">
-      {TABS.map(({ value, label, icon: Icon }) => (
-        <Tabs.Trigger
-          key={value}
-          value={value}
-          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-muted data-[state=active]:bg-cyan/10 data-[state=active]:text-cyan"
-        >
-          <Icon className="h-4 w-4" aria-hidden />
-          {label}
-        </Tabs.Trigger>
-      ))}
-    </Tabs.List>
+    // A navigation landmark, like the sidebar it replaces on small screens.
+    <nav aria-label="Sections" className="md:hidden">
+      <Tabs.List aria-label="Sections" className="flex gap-1 overflow-x-auto border-b border-line px-4 py-2">
+        {TABS.map(({ value, label, icon: Icon }) => (
+          <Tabs.Trigger
+            key={value}
+            value={value}
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-muted data-[state=active]:bg-cyan/10 data-[state=active]:text-cyan"
+          >
+            <Icon className="h-4 w-4" aria-hidden />
+            {label}
+          </Tabs.Trigger>
+        ))}
+      </Tabs.List>
+    </nav>
   );
 }
 

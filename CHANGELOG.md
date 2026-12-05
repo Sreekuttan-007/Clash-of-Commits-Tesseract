@@ -6,6 +6,11 @@ All notable changes. Dates are when the change landed on `main`.
 
 ### Added
 
+- Coverage gates in CI: web 95% of lines (now 96%, whole app), relayer 90% of lines and branches.
+- Tests for the demo wallet, wagmi config, chain loaders, graph pieces, panels, transactions, sign-in and the workspace shell (193 to 238 web tests).
+- CodeQL scanning, Dependabot, an `npm audit` job, and least-privilege workflow permissions.
+- Accessibility scans now cover WCAG 2.2 AA plus axe best practices, and the open detail dialog.
+
 - Guided demo: two tracks (release cascade, security advisory). Each step has a talk track and a Run button that performs it for real, and progress is read from chain state.
 - One-click demo reset: the relayer reverts Anvil to its seeded snapshot and clears the queue (`POST /dev/reset`, demo mode only).
 - The presenter script ([docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)) and a Playwright test that runs both tracks.
@@ -16,12 +21,17 @@ All notable changes. Dates are when the change landed on `main`.
 
 ### Changed
 
+- Activity loads every contract's logs and block times in parallel.
+- Accessibility fixes: the phone tab strip is a navigation landmark, graph controls have 24 px targets and no overlap, and the explainer's loading state is announced with text instead of a prohibited `aria-label`.
+
 - Stricter code limits everywhere: complexity 8, 40-line functions (60 for components), 4 parameters, nesting 3.
 - The relayer's HTTP server is split into a router and one module per route (`routes/webhook`, `routes/explain`, `routes/demo`).
 - `web/src/lib` holds only pure logic and types: shared types moved down from hooks and components.
 - Large components and hooks are split into focused pieces: the workspace, graph, cascade overlay, bounty board, sign-in page and guided demo.
 
 ### Security
+
+- Every package reports 0 known vulnerabilities; transitive wallet-connector dependencies are pinned to patched versions, and vitest moved to 5.
 
 - `/dev/reset` and `/dev/simulate` refuse requests from other browser origins, as `/explain` already did.
 - Zod validation at every boundary, a prompt-injection filter, and security headers on every relayer response.

@@ -99,12 +99,24 @@
   --xy-controls-button-border-color: var(--color-line);
   --xy-minimap-background-color: var(--color-surface);
 }
+/* WCAG 2.2 target size: the zoom controls get 28 px buttons with space between them. */
+.react-flow__controls-button {
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+}
 .react-flow__attribution {
   background: transparent;
   color: var(--color-muted);
 }
 .react-flow__attribution a {
   color: var(--color-muted);
+  /* WCAG 2.2 target size: at least 24 by 24 CSS pixels. */
+  display: inline-flex;
+  min-height: 24px;
+  min-width: 24px;
+  align-items: center;
+  padding: 0 4px;
 }
 
 /* Respect users who ask for less motion: stop pulses and transitions. */

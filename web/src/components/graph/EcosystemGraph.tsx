@@ -54,7 +54,7 @@ function FlowCanvas({
         elementsSelectable={false}
       >
         <Background gap={24} size={1.2} color="var(--color-line)" />
-        <Controls showInteractive={false} position="bottom-right" />
+        <Controls showInteractive={false} position="bottom-left" />
         {follow && <CameraFollow playback={follow} />}
       </ReactFlow>
     </ReactFlowProvider>

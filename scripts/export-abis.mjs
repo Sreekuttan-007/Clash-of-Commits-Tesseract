@@ -1,3 +1,4 @@
+// @ts-check
 // Copies contract ABIs from Foundry's build output into typed TypeScript modules for the
 // relayer and the web app. Run after `forge build`:  npm run abis
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,8 +19,13 @@ const targets = {
   ],
 };
 
-const camel = (name) => name[0].toLowerCase() + name.slice(1);
+/** @param {string} name */
+const camel = (name) => name.charAt(0).toLowerCase() + name.slice(1);
 
+/**
+ * One `export const <name>Abi = [...] as const;` statement, from Foundry's build output.
+ * @param {string} name
+ */
 function abiExport(name) {
   const artifact = JSON.parse(readFileSync(join(root, "contracts/out", `${name}.sol`, `${name}.json`), "utf8"));
   return `export const ${camel(name)}Abi = ${JSON.stringify(artifact.abi, null, 2)} as const;\n`;

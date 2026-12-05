@@ -1,3 +1,4 @@
+// @ts-check
 // First-load JavaScript budget for the web build. Reads web/dist/index.html, gzips the entry
 // script and every chunk it preloads, and fails if the total passes the budget. Chunks loaded
 // later (the 3D sign-in scene, wallet SDK extras, locale files) are listed but not counted.
@@ -13,8 +14,9 @@ const html = readFileSync(new URL("index.html", dist), "utf8");
 const firstLoad = [
   ...html.matchAll(/<script[^>]+src="\/([^"]+\.js)"/g),
   ...html.matchAll(/<link[^>]+rel="modulepreload"[^>]+href="\/([^"]+\.js)"/g),
-].map((m) => m[1]);
+].flatMap((m) => (m[1] ? [m[1]] : []));
 
+/** Gzipped size of a built file, in kB. @param {string} file */
 const kb = (file) => gzipSync(readFileSync(new URL(file, dist))).length / 1024;
 const rows = [...new Set(firstLoad)].map((file) => ({ file, kb: kb(file) }));
 const total = rows.reduce((sum, r) => sum + r.kb, 0);

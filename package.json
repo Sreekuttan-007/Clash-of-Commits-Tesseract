@@ -19,8 +19,10 @@
     "test:web": "npm test --prefix web",
     "test:e2e": "node scripts/e2e.mjs",
     "demo:play": "node scripts/demo-play.mjs",
-    "typecheck": "npm run typecheck --prefix relayer && npm run typecheck --prefix web",
-    "lint": "npm run lint --prefix relayer && npm run lint --prefix web",
+    "typecheck": "npm run typecheck:scripts && npm run typecheck --prefix relayer && npm run typecheck --prefix web",
+    "typecheck:scripts": "tsc -p scripts",
+    "lint": "npm run lint:scripts && npm run lint --prefix relayer && npm run lint --prefix web",
+    "lint:scripts": "eslint . --max-warnings 0",
     "fmt:check": "forge fmt --check --root contracts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -28,8 +30,13 @@
     "reconcile": "npm run reconcile --prefix relayer --"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.7",
     "concurrently": "^9.1.0",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
     "prettier": "^3.10.2",
+    "typescript": "^5.9.3",
     "viem": "^2.21.0"
   }
 }

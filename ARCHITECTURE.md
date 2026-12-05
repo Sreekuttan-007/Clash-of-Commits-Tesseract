@@ -80,7 +80,8 @@ flowchart TB
 | Nesting | 3 blocks, 3 callbacks | ESLint `max-depth`, `max-nested-callbacks` |
 | Module size | 300 lines | `architecture.test.ts` |
 | Documentation | Every exported function, component, hook, class and type has a doc comment | `architecture.test.ts` |
-| Types | `strict` plus `noUncheckedIndexedAccess`; type-aware lint presets; zero warnings | `tsc`, ESLint |
+| Types | `strict` plus `noUncheckedIndexedAccess`; no non-null assertions (`!`) outside tests; type-aware lint presets; zero warnings | `tsc`, ESLint |
+| Node scripts | `scripts/` meets the same per-function limits and is type-checked through JSDoc (`strict`) | `npm run lint:scripts`, `npm run typecheck:scripts` |
 | Format | Prettier, checked in CI | `npm run format:check` |
 
 ## Key flows

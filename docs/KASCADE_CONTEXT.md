@@ -117,7 +117,7 @@ contracts/test/    Base.t.sol, CommitmentFlow.t.sol, DominoEngine.t.sol, EventAd
 contracts/script/  Deploy.s.sol, SeedDemo.s.sol
 relayer/src/       github.ts, oracle.ts, server.ts, config.ts, simulate.ts, github.test.ts
 frontend/src/      App.tsx, Graph.tsx, chain.ts, useEcosystem.ts, styles.css
-scripts/           export-abis.mjs, forge-run.mjs
+scripts/           export-abis.mjs, dev-stack.mjs, dev-env.mjs, e2e.mjs, lib/chain.mjs
 docs/              BUILD_PROMPT.md, KASCADE_CONTEXT.md
 ```
 

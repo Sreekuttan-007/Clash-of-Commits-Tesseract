@@ -32,6 +32,8 @@ They are enforced, so a pull request that breaks one fails CI:
 | Exported functions, components, hooks, classes and types | Have a doc comment |
 | Layers | Imports only point down (see [ARCHITECTURE.md](ARCHITECTURE.md)) |
 | Lint | Type-aware presets, zero warnings |
+| Non-null assertions (`!`) | None outside tests: handle a missed lookup instead |
+| Node scripts (`scripts/`) | Same limits, plus `// @ts-check` with JSDoc types |
 
 Other conventions:
 

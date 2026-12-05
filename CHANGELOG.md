@@ -6,6 +6,10 @@ All notable changes. Dates are when the change landed on `main`.
 
 ### Added
 
+- The Node scripts are linted with the same per-function limits and type-checked through JSDoc (`npm run lint:scripts`, `npm run typecheck:scripts`), in `npm run check` and in CI.
+- `scripts/lib/chain.mjs`: one place for the deployed contracts, clients, `Status` enum and personas that the scenario check and the demo player share.
+- `relayer/src/boundedMap.ts`: the oldest-first eviction the explain cache and the rate limiter both need, with its own tests.
+
 - Coverage gates in CI: web 95% of lines (now 96%, whole app), relayer 90% of lines and branches.
 - Tests for the demo wallet, wagmi config, chain loaders, graph pieces, panels, transactions, sign-in and the workspace shell (193 to 238 web tests).
 - CodeQL scanning, Dependabot, an `npm audit` job, and least-privilege workflow permissions.
@@ -21,6 +25,8 @@ All notable changes. Dates are when the change landed on `main`.
 
 ### Changed
 
+- No non-null assertions (`!`) outside tests, enforced by ESLint in the relayer and the web app. Each one is now a handled case: a fallback, a guard, a non-empty tuple type or `skipToken`.
+- The scenario check is split into one named function per step of the problem statement.
 - Activity loads every contract's logs and block times in parallel.
 - Accessibility fixes: the phone tab strip is a navigation landmark, graph controls have 24 px targets and no overlap, and the explainer's loading state is announced with text instead of a prohibited `aria-label`.
 
@@ -35,6 +41,10 @@ All notable changes. Dates are when the change landed on `main`.
 
 - `/dev/reset` and `/dev/simulate` refuse requests from other browser origins, as `/explain` already did.
 - Zod validation at every boundary, a prompt-injection filter, and security headers on every relayer response.
+
+### Removed
+
+- `scripts/forge-run.mjs` and an unused persona list, both superseded by `dev-stack.mjs` and `dev-env.mjs`.
 
 ## 2026-12-04
 

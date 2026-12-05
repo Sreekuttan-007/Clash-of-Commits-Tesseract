@@ -5,6 +5,7 @@ import { BlastRadiusPanel } from "@/components/BlastRadiusPanel";
 import { BountyBoard } from "@/components/BountyBoard";
 import { DemoPanel } from "@/components/DemoPanel";
 import { DetailPanel } from "@/components/DetailPanel";
+import { GuidedDemo } from "@/components/guide/GuidedDemo";
 import { EcosystemGraph } from "@/components/graph/EcosystemGraph";
 import { GraphTable } from "@/components/GraphTable";
 import { Hero } from "@/components/Hero";
@@ -120,6 +121,15 @@ export default function Workspace() {
           </div>
 
           <aside className="panel h-fit p-5 xl:sticky xl:top-[88px]" aria-label="Tools">
+            {demoMode && (
+              <GuidedDemo
+                ecosystem={eco}
+                activity={activity.data}
+                onPlay={player.play}
+                onShowGraph={() => setTab("graph")}
+                onReset={player.dismiss}
+              />
+            )}
             <BlastRadiusPanel
               ecosystem={eco}
               onAffectedChange={onAffected}

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Abi, Hex } from "viem";
+import type { Abi, Address, Hex } from "viem";
 import { useAccount, usePublicClient, useWriteContract } from "wagmi";
 import { explainError } from "@/lib/errors";
 
@@ -18,7 +18,7 @@ interface TxContextValue {
   txs: TxRecord[];
   /** The latest status sentence, for the ARIA live region. */
   announcement: string;
-  run: (label: string, request: WriteRequest) => Promise<Hex>;
+  run: (label: string, request: WriteRequest, options?: RunOptions) => Promise<Hex>;
   /** Speaks a message through the live region, e.g. for non-transaction results. */
   notify: (message: string) => void;
   dismiss: (id: number) => void;
@@ -30,6 +30,11 @@ interface WriteRequest {
   functionName: string;
   args?: readonly unknown[];
   value?: bigint;
+}
+
+interface RunOptions {
+  /** Simulate as this account instead of the one the last render saw (the demo guide switches personas). */
+  account?: Address;
 }
 
 const TxContext = createContext<TxContextValue | null>(null);
@@ -53,13 +58,14 @@ export function TxProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const run = useCallback(
-    async (label: string, request: WriteRequest): Promise<Hex> => {
+    async (label: string, request: WriteRequest, options: RunOptions = {}): Promise<Hex> => {
       const id = nextId.current++;
       setTxs((all) => [...all.slice(-4), { id, label, state: "signing" }]);
       setAnnouncement(`${label}: waiting for your wallet.`);
       try {
         if (!client) throw new Error("Not connected to the chain.");
-        await client.simulateContract({ ...request, account: address } as never);
+        // `account` lets a caller act as a persona it has just switched to, before React re-renders.
+        await client.simulateContract({ ...request, account: options.account ?? address } as never);
         const hash = await writeContractAsync(request as never);
         update(id, { state: "pending", hash });
         setAnnouncement(`${label}: transaction sent, waiting for confirmation.`);

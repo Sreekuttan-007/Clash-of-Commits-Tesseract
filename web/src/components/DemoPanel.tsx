@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Section } from "@/components/ui/card";
 import { useDeployment } from "@/hooks/deployment";
 import { useTx } from "@/hooks/tx";
+import { simulateWebhook, type SimulatedEvent } from "@/lib/relayer";
 import { DeliveriesResponseSchema, type DeliveryRowSchema } from "@/lib/schemas";
 import type { z } from "zod";
 
@@ -36,13 +37,7 @@ export function DemoPanel() {
   });
 
   const simulate = useMutation({
-    mutationFn: async (kind: "release" | "advisory") => {
-      const response = await fetch(`${relayerUrl}/dev/simulate`, {
-        method: "POST",
-        body: JSON.stringify({ kind, repo: "acme/lib-a" }),
-      });
-      if (!response.ok) throw new Error(`The relayer answered ${response.status}. Is it running in DEMO_MODE?`);
-    },
+    mutationFn: (kind: SimulatedEvent) => simulateWebhook(relayerUrl, kind),
     onSuccess: (_data, kind) => {
       tx.notify(`Sent a signed ${kind === "release" ? "critical release" : "security advisory"} webhook for lib-a.`);
       void deliveries.refetch();

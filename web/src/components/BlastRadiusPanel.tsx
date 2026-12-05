@@ -9,6 +9,7 @@ import { useContracts } from "@/hooks/deployment";
 import { cascadeFromPreview, type Cascade } from "@/lib/cascade";
 import { EventKind, type Ecosystem, SEVERITY_LABEL, SKIP_LABEL, Severity, StepKind, shortName } from "@/lib/domain";
 import { formatEth } from "@/lib/format";
+import type { Hex } from "viem";
 
 interface Step {
   id: bigint;
@@ -128,6 +129,104 @@ function PreviewBody({
   return <PreviewResult steps={steps} totalWei={totalWei} ecosystem={ecosystem} onPlay={onPlay} />;
 }
 
+/** The hypothetical event to preview: which upstream, what kind, how severe. */
+function useEventChoice(ecosystem: Ecosystem | undefined) {
+  const upstreams = useMemo(() => upstreamsOf(ecosystem), [ecosystem]);
+  const [upstreamId, setUpstreamId] = useState("");
+  const [kind, setKind] = useState<EventKind>(EventKind.Release);
+  const [severity, setSeverity] = useState<Severity>(Severity.Critical);
+  // An empty selection means "the first upstream in the list".
+  const chosen = ((upstreamId === "" ? upstreams[0]?.id : upstreamId) ?? "") as Hex | "";
+  return { upstreams, chosen, setUpstreamId, kind, setKind, severity, setSeverity };
+}
+
+type EventChoice = ReturnType<typeof useEventChoice>;
+
+/** The three pickers: upstream, event kind and severity. */
+function EventPickers({ choice }: { choice: EventChoice }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <div className="col-span-2">
+        <Label htmlFor="blast-upstream">Upstream</Label>
+        <Select id="blast-upstream" value={choice.chosen} onChange={(e) => choice.setUpstreamId(e.target.value)}>
+          {choice.upstreams.map((p) => (
+            <option key={p.id} value={p.id}>
+              {shortName(p.name)}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor="blast-kind">Event</Label>
+        <Select
+          id="blast-kind"
+          value={choice.kind}
+          onChange={(e) => choice.setKind(Number(e.target.value) as EventKind)}
+        >
+          <option value={EventKind.Release}>Release</option>
+          <option value={EventKind.Advisory}>Advisory</option>
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor="blast-severity">Severity</Label>
+        <Select
+          id="blast-severity"
+          value={choice.severity}
+          onChange={(e) => choice.setSeverity(Number(e.target.value) as Severity)}
+        >
+          {SEVERITY_LABEL.map((label, i) => (
+            <option key={label} value={i}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Highlights what the event would touch in the graph, and clears it when the panel goes away.
+ */
+function useAffectedHighlight(
+  steps: readonly Step[],
+  ecosystem: Ecosystem | undefined,
+  onAffectedChange: (commitments: Set<number>, projects: Set<string>) => void,
+) {
+  useEffect(() => {
+    const { commitments, projects } = affectedBy(steps, ecosystem);
+    onAffectedChange(commitments, projects);
+  }, [steps, ecosystem, onAffectedChange]);
+  useEffect(() => () => onAffectedChange(new Set(), new Set()), [onAffectedChange]);
+}
+
+const NO_STEPS: readonly Step[] = [];
+
+/** The contract's `preview` for the chosen event, re-read every few seconds. */
+function usePreview({ chosen, kind, severity }: EventChoice) {
+  const { blast } = useContracts();
+  return useReadContract({
+    ...blast,
+    functionName: "preview",
+    args: [chosen || "0x", kind, severity],
+    query: { enabled: chosen !== "", refetchInterval: PREVIEW_REFRESH_MS },
+  });
+}
+
+/** "Play cascade": the preview as an animated dry run, or undefined when there is nothing to play. */
+function playAction(
+  steps: readonly Step[],
+  ecosystem: Ecosystem | undefined,
+  upstream: Hex | "",
+  onPlay: ((cascade: Cascade) => void) | undefined,
+): (() => void) | undefined {
+  if (!onPlay || !ecosystem || !upstream) return undefined;
+  return () => {
+    const cascade = cascadeFromPreview(steps, ecosystem, upstream);
+    if (cascade) onPlay(cascade);
+  };
+}
+
 /**
  * Asks the BlastRadius contract what a hypothetical upstream event would do: which commitments
  * fire, in what order, and how much ETH moves. It is a `view` call, so nothing is signed or sent.
@@ -142,74 +241,15 @@ export function BlastRadiusPanel({
   /** Plays this preview as an animated dry run on the graph. */
   onPlay?: (cascade: Cascade) => void;
 }) {
-  const { blast } = useContracts();
-  const upstreams = useMemo(() => upstreamsOf(ecosystem), [ecosystem]);
-
-  const [upstreamId, setUpstreamId] = useState("");
-  const [kind, setKind] = useState<EventKind>(EventKind.Release);
-  const [severity, setSeverity] = useState<Severity>(Severity.Critical);
-  // An empty selection means "the first upstream in the list".
-  const chosen = (upstreamId === "" ? upstreams[0]?.id : upstreamId) ?? "";
-
-  const { data, isLoading, error } = useReadContract({
-    ...blast,
-    functionName: "preview",
-    args: [chosen as `0x${string}`, kind, severity],
-    query: { enabled: chosen !== "", refetchInterval: PREVIEW_REFRESH_MS },
-  });
-  const steps = (data?.[0] ?? []) as readonly Step[];
-
-  // Highlight what the event would touch in the graph, and clear it when the panel goes away.
-  useEffect(() => {
-    const { commitments, projects } = affectedBy(data?.[0] ?? [], ecosystem);
-    onAffectedChange(commitments, projects);
-  }, [data, ecosystem, onAffectedChange]);
-  useEffect(() => () => onAffectedChange(new Set(), new Set()), [onAffectedChange]);
-
-  const play =
-    onPlay && ecosystem
-      ? () => {
-          const cascade = cascadeFromPreview(steps, ecosystem, chosen as `0x${string}`);
-          if (cascade) onPlay(cascade);
-        }
-      : undefined;
+  const choice = useEventChoice(ecosystem);
+  const { data, isLoading, error } = usePreview(choice);
+  const steps: readonly Step[] = data?.[0] ?? NO_STEPS;
+  useAffectedHighlight(steps, ecosystem, onAffectedChange);
+  const play = playAction(steps, ecosystem, choice.chosen, onPlay);
 
   return (
     <Section title="Blast radius" hint="Dry run from the contract. Nothing is sent.">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="col-span-2">
-          <Label htmlFor="blast-upstream">Upstream</Label>
-          <Select id="blast-upstream" value={chosen} onChange={(e) => setUpstreamId(e.target.value)}>
-            {upstreams.map((p) => (
-              <option key={p.id} value={p.id}>
-                {shortName(p.name)}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="blast-kind">Event</Label>
-          <Select id="blast-kind" value={kind} onChange={(e) => setKind(Number(e.target.value) as EventKind)}>
-            <option value={EventKind.Release}>Release</option>
-            <option value={EventKind.Advisory}>Advisory</option>
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="blast-severity">Severity</Label>
-          <Select
-            id="blast-severity"
-            value={severity}
-            onChange={(e) => setSeverity(Number(e.target.value) as Severity)}
-          >
-            {SEVERITY_LABEL.map((label, i) => (
-              <option key={label} value={i}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-
+      <EventPickers choice={choice} />
       <PreviewBody
         isLoading={isLoading}
         error={error}

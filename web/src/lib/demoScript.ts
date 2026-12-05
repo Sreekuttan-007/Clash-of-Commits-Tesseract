@@ -1,5 +1,4 @@
-import type { ActivityEntry } from "@/hooks/activity";
-import { type Ecosystem, Status } from "./domain";
+import { type ActivityEntry, type Ecosystem, Status } from "./domain";
 
 /**
  * The guided demo, as data. Each step says what to show and what to say, what the app should do
@@ -17,6 +16,7 @@ export const DEMO = {
   patchBounty: 4,
 } as const;
 
+/** The seeded demo accounts a step can act as. */
 export type Persona = "lib-a maintainer" | "project-b maintainer" | "project-c maintainer" | "Contributor";
 
 export type DemoAction =
@@ -34,6 +34,7 @@ export interface DemoState {
   acknowledged: ReadonlySet<string>;
 }
 
+/** One step of the guided demo. */
 export interface DemoStep {
   id: string;
   title: string;
@@ -43,6 +44,7 @@ export interface DemoStep {
   done: (state: DemoState) => boolean;
 }
 
+/** A story told in steps: the release cascade or the security advisory. */
 export interface DemoTrack {
   id: "release" | "advisory";
   title: string;

@@ -133,24 +133,31 @@ describe("dependency signal (properties)", () => {
       pairs.filter(([a, b]) => a !== b).map(([a, b], i) => ({ id: `e${i}`, source: `n${a}`, target: `n${b}` })),
     );
 
+  /** The other end of an edge from `node`, or undefined when the edge does not touch it. */
+  const otherEnd = (e: { source: string; target: string }, node: string) =>
+    e.source === node ? e.target : e.target === node ? e.source : undefined;
+
+  /** Reference breadth-first distances, written independently of the code under test. */
+  function referenceDistances(edges: readonly { source: string; target: string }[], origin: string) {
+    const dist = new Map([[origin, 0]]);
+    const queue = [origin];
+    while (queue.length) {
+      const node = queue.shift()!;
+      for (const other of edges.map((e) => otherEnd(e, node))) {
+        if (other === undefined || dist.has(other)) continue;
+        dist.set(other, dist.get(node)! + 1);
+        queue.push(other);
+      }
+    }
+    return dist;
+  }
+
   it("reaches each node at its shortest hop distance, and only through real edges", () => {
     fc.assert(
       fc.property(graph, fc.nat(9), (edges, start) => {
         const origin = `n${start}`;
         const ripple = signalRipple(edges, origin, 1);
-        // Reference breadth-first distances.
-        const dist = new Map([[origin, 0]]);
-        const queue = [origin];
-        while (queue.length) {
-          const node = queue.shift()!;
-          for (const e of edges) {
-            const other = e.source === node ? e.target : e.target === node ? e.source : undefined;
-            if (other !== undefined && !dist.has(other)) {
-              dist.set(other, dist.get(node)! + 1);
-              queue.push(other);
-            }
-          }
-        }
+        const dist = referenceDistances(edges, origin);
         const sameDistances = [...dist].every(([n, d]) => ripple.hops.get(n) === d) && ripple.hops.size === dist.size;
         const edgesValid = [...ripple.edges.keys()].every((id) => edges.some((e) => e.id === id));
         return sameDistances && edgesValid;

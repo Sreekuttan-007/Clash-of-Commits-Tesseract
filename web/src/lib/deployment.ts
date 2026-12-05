@@ -1,6 +1,7 @@
 import type { Address } from "viem";
 import { DeploymentSchema } from "./schemas";
 
+/** A named local account the demo can act as. */
 export interface DemoAccount {
   label: string;
   address: Address;
@@ -28,6 +29,7 @@ export interface Deployment {
   blastRadius: Address;
 }
 
+/** Fetches and validates `deployment.json`, written by the dev stack after it deploys the contracts. */
 export async function loadDeployment(): Promise<Deployment> {
   const response = await fetch("/deployment.json", { cache: "no-store" });
   if (!response.ok) throw new Error("No deployment found. Run `npm run dev` to deploy the contracts.");

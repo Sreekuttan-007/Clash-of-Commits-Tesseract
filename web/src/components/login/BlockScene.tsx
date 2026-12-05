@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
+/** How far the address chain is linked, and when to run the completion pulse. */
 export interface BlockSceneProps {
   /** How many blocks, in order, have joined the chain. */
   linked: number;
@@ -119,18 +120,38 @@ function updateLinks(positions: Float32Array, blend: Float32Array, current: THRE
 }
 
 /** The light pulse travels the finished chain once; hidden otherwise and with reduced motion. */
-function updatePulse(
-  orb: THREE.Mesh,
-  progress: number,
-  current: THREE.Vector3[],
-  total: number,
-  reduced: boolean,
-): void {
+function updatePulse(orb: THREE.Mesh, progress: number, current: THREE.Vector3[], reduced: boolean): void {
   orb.visible = progress < 1 && !reduced;
   if (!orb.visible) return;
-  const along = progress * (total - 1);
-  const i = Math.min(Math.floor(along), total - 2);
+  const along = progress * (current.length - 1);
+  const i = Math.min(Math.floor(along), current.length - 2);
   orb.position.copy(current[i]!).lerp(current[i + 1]!, along - i);
+}
+
+/** A fixed seed, so the scattered blocks land in the same places on every visit. */
+const LAYOUT_SEED = 7;
+
+/** Where each block floats while scattered, and its slot in the finished chain (the panel's lower band). */
+function layoutFor({ width: w, height: h }: { width: number; height: number }, total: number): Layout {
+  const rand = random(LAYOUT_SEED);
+  const scatter = Array.from({ length: total }, () => ({
+    position: new THREE.Vector3((rand() - 0.5) * w * 0.95, (rand() - 0.5) * h * 0.9, -3 + rand() * 3.5),
+    rotation: new THREE.Euler(rand() * Math.PI, rand() * Math.PI, 0),
+    phase: rand() * Math.PI * 2,
+    spin: 0.2 + rand() * 0.4,
+  }));
+  const chain = Array.from({ length: total }, (_, i) => {
+    const u = total === 1 ? 0 : i / (total - 1);
+    return new THREE.Vector3((u - 0.5) * w * 0.84, -h * 0.33 + Math.sin(u * Math.PI * 2) * h * 0.045, 0);
+  });
+  return { scatter, chain };
+}
+
+/** Brightens the link lines while the pulse runs. */
+function updateLineGlow(lines: THREE.LineSegments, glow: number): void {
+  const attr = lines.geometry.getAttribute("position") as THREE.BufferAttribute;
+  attr.needsUpdate = true;
+  (lines.material as THREE.LineBasicMaterial).opacity = LINE_OPACITY.base + glow * LINE_OPACITY.glow;
 }
 
 function Blocks({ linked, total, pulseKey, reduced }: BlockSceneProps) {
@@ -143,22 +164,7 @@ function Blocks({ linked, total, pulseKey, reduced }: BlockSceneProps) {
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const colour = useMemo(() => new THREE.Color(), []);
 
-  const layout = useMemo(() => {
-    const rand = random(7);
-    const { width: w, height: h } = viewport;
-    const scatter = Array.from({ length: total }, () => ({
-      position: new THREE.Vector3((rand() - 0.5) * w * 0.95, (rand() - 0.5) * h * 0.9, -3 + rand() * 3.5),
-      rotation: new THREE.Euler(rand() * Math.PI, rand() * Math.PI, 0),
-      phase: rand() * Math.PI * 2,
-      spin: 0.2 + rand() * 0.4,
-    }));
-    // The finished chain runs along the lower band of the panel, below the copy.
-    const chain = Array.from({ length: total }, (_, i) => {
-      const u = total === 1 ? 0 : i / (total - 1);
-      return new THREE.Vector3((u - 0.5) * w * 0.84, -h * 0.33 + Math.sin(u * Math.PI * 2) * h * 0.045, 0);
-    });
-    return { scatter, chain };
-  }, [viewport, total]);
+  const layout = useMemo(() => layoutFor(viewport, total), [viewport, total]);
 
   // Restart the pulse whenever the chain completes.
   useEffect(() => {
@@ -185,12 +191,8 @@ function Blocks({ linked, total, pulseKey, reduced }: BlockSceneProps) {
       { linked, total, reduced, layout, blend: blend.current, current, dummy, colour },
     );
     updateLinks(positions, blend.current, current, total);
-    if (lines.current) {
-      const attr = lines.current.geometry.getAttribute("position") as THREE.BufferAttribute;
-      attr.needsUpdate = true;
-      (lines.current.material as THREE.LineBasicMaterial).opacity = LINE_OPACITY.base + glow * LINE_OPACITY.glow;
-    }
-    if (pulse.current) updatePulse(pulse.current, pulseProgress, current, total, reduced);
+    if (lines.current) updateLineGlow(lines.current, glow);
+    if (pulse.current) updatePulse(pulse.current, pulseProgress, current, reduced);
   });
 
   return (

@@ -21,6 +21,7 @@ export function rememberPr(url: string): Hex {
   return hash;
 }
 
+/** The pull request URL behind an on-chain hash, if this browser submitted it. */
 export const prUrlFor = (hash: Hex): string | undefined => read()[hash];
 
 /** Only http(s) URLs are accepted, and only those are ever rendered as links. */

@@ -24,6 +24,7 @@ function apply(theme: Theme): void {
   document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme);
 }
 
+/** Applies a theme to the page and remembers it. */
 export function setTheme(theme: Theme): void {
   try {
     localStorage.setItem(STORAGE_KEY, theme);

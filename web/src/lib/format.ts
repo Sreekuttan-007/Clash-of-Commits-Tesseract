@@ -1,5 +1,6 @@
 import { formatEther, type Address, type Hex } from "viem";
 
+/** 0x1234…abcd. */
 export const shortAddress = (address: Address): string => `${address.slice(0, 6)}…${address.slice(-4)}`;
 export const shortHash = (hash: Hex): string => `${hash.slice(0, 8)}…${hash.slice(-6)}`;
 
@@ -27,6 +28,7 @@ export function relativeTime(unixSeconds: number, now = Date.now() / 1000): stri
   return "now";
 }
 
+/** A block explorer link for a transaction, when the deployment names an explorer. */
 export function explorerTxUrl(explorerUrl: string | undefined, hash: Hex): string | undefined {
   return explorerUrl ? `${explorerUrl.replace(/\/$/, "")}/tx/${hash}` : undefined;
 }

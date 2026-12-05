@@ -26,6 +26,7 @@ export function SlotSelect({
   );
 }
 
+/** An inline text or number slot in the builder sentence, labelled for screen readers. */
 export function SlotInput({
   label,
   value,
@@ -56,6 +57,7 @@ export function SlotInput({
   );
 }
 
+/** The `<option>` list of projects for a slot select. */
 export function ProjectOptions({ projects }: { projects: readonly Project[] }) {
   return projects.map((p) => (
     <option key={p.id} value={p.id}>

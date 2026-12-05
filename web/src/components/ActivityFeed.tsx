@@ -66,6 +66,7 @@ const TONE_TEXT = {
   violet: "text-violet",
 } as const;
 
+/** The activity feed: every contract event in plain English, newest first (compact in the side column). */
 export function ActivityFeed({
   entries,
   limit = 40,

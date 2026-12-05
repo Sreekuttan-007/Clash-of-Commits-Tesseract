@@ -16,6 +16,7 @@ export interface CreateParams {
   reward: bigint;
 }
 
+/** The builder's form state, as typed (strings until validated). */
 export interface BuilderForm {
   ownerId: string;
   trigger: TriggerKind;
@@ -72,6 +73,9 @@ function patchTriggerProblem(form: BuilderForm): Problem | undefined {
     : undefined;
 }
 
+/** A patch bounty's own escrow left blank or zero: it is filled by paused grants instead. */
+const hasNoOwnFunding = (amount: string) => amount.trim() === "" || Number(amount.trim()) === 0;
+
 /**
  * The escrow (`value`) and, for a patch bounty, the reward target. A patch bounty may start with
  * no escrow of its own (it is filled by paused grants), but never with more than its reward.
@@ -79,8 +83,7 @@ function patchTriggerProblem(form: BuilderForm): Problem | undefined {
 function amountsOf(form: BuilderForm): { reward: bigint; value: bigint } | Problem {
   const isPatch = form.action === ActionKind.PatchBounty;
   const reward = isPatch ? parseAmount(form.reward) : 0n;
-  const ownFunding = form.amount.trim();
-  const value = isPatch && (ownFunding === "" || Number(ownFunding) === 0) ? 0n : parseAmount(form.amount);
+  const value = isPatch && hasNoOwnFunding(form.amount) ? 0n : parseAmount(form.amount);
   if (reward === undefined) return problem("Enter a patch reward greater than zero.");
   if (value === undefined) return problem("Enter an escrow amount greater than zero (in ETH).");
   if (isPatch && value > reward) return problem("The escrow cannot exceed the patch reward.");

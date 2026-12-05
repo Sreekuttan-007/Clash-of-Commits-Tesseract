@@ -1,6 +1,5 @@
 import type { Edge, Node } from "@xyflow/react";
-import type { PlayerState } from "@/hooks/cascadePlayer";
-import type { CascadeKind, CascadeStep } from "./cascade";
+import type { CascadeKind, CascadeStep, PlayerState } from "./cascade";
 import type { Commitment, Ecosystem } from "./domain";
 import type { NodeCascade } from "./graph";
 
@@ -138,6 +137,7 @@ export const SIGNAL_COLOR = "#3b8fe8";
 export const SIGNAL_HOP_MS = 900;
 export const SIGNAL_TRAVEL_MS = 900;
 
+/** The signal sent out from a clicked node, as hop distances and timed edges. */
 export interface SignalRipple {
   key: number;
   originId: string;
@@ -147,23 +147,24 @@ export interface SignalRipple {
   edges: Map<string, { delayMs: number; reverse: boolean }>;
 }
 
+/** The breadth-first search's running state: hops so far, the edges the signal took, the next frontier. */
+interface Spread {
+  hops: Map<string, number>;
+  via: Map<string, { delayMs: number; reverse: boolean }>;
+  next: string[];
+}
+
 /** One breadth-first step: every unvisited neighbour of `node` is reached one hop later. */
-function spreadFrom(
-  node: string,
-  depth: number,
-  edges: readonly Pick<Edge, "id" | "source" | "target">[],
-  hops: Map<string, number>,
-  via: Map<string, { delayMs: number; reverse: boolean }>,
-  next: string[],
-): void {
+function spreadFrom(node: string, edges: readonly Pick<Edge, "id" | "source" | "target">[], spread: Spread): void {
+  const depth = spread.hops.get(node)!;
   for (const e of edges) {
     const forward = e.source === node;
     if (!forward && e.target !== node) continue;
     const other = forward ? e.target : e.source;
-    if (hops.has(other)) continue;
-    hops.set(other, depth + 1);
-    via.set(e.id, { delayMs: depth * SIGNAL_HOP_MS, reverse: !forward });
-    next.push(other);
+    if (spread.hops.has(other)) continue;
+    spread.hops.set(other, depth + 1);
+    spread.via.set(e.id, { delayMs: depth * SIGNAL_HOP_MS, reverse: !forward });
+    spread.next.push(other);
   }
 }
 
@@ -180,9 +181,9 @@ export function signalRipple(
   const via = new Map<string, { delayMs: number; reverse: boolean }>();
   let frontier = [originId];
   while (frontier.length > 0) {
-    const next: string[] = [];
-    for (const node of frontier) spreadFrom(node, hops.get(node)!, edges, hops, via, next);
-    frontier = next;
+    const spread: Spread = { hops, via, next: [] };
+    for (const node of frontier) spreadFrom(node, edges, spread);
+    frontier = spread.next;
   }
   return { key, originId, hops, edges: via };
 }

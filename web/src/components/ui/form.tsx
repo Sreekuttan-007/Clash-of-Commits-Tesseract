@@ -15,6 +15,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 );
 Select.displayName = "Select";
 
+/** A form label in the shared style. */
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
   return <label className={cn("mb-1 block text-xs font-medium text-muted", className)} {...props} />;
 }

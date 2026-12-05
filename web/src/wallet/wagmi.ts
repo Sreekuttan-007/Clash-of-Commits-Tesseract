@@ -5,6 +5,7 @@ import { defineChain } from "viem";
 import type { Deployment } from "@/lib/deployment";
 import { anvilWallet } from "./devWallet";
 
+/** The wagmi config for a deployment: its chain, the demo wallet when local, and injected wallets. */
 export function createAppConfig(deployment: Deployment) {
   const chain = defineChain({
     id: deployment.chainId,

@@ -11,10 +11,12 @@ import {
 
 const DeploymentContext = createContext<Deployment | null>(null);
 
+/** Makes the deployment (addresses, chain, demo accounts) available to every hook below it. */
 export function DeploymentProvider({ deployment, children }: { deployment: Deployment; children: ReactNode }) {
   return <DeploymentContext.Provider value={deployment}>{children}</DeploymentContext.Provider>;
 }
 
+/** The deployment the app was loaded with. Throws outside `DeploymentProvider`. */
 export function useDeployment(): Deployment {
   const value = useContext(DeploymentContext);
   if (!value) throw new Error("useDeployment must be used inside DeploymentProvider");

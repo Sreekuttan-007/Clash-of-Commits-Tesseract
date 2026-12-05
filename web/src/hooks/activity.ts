@@ -4,23 +4,13 @@ import { parseEventLogs, type Hex, type PublicClient } from "viem";
 import { usePublicClient, useWatchContractEvent } from "wagmi";
 import { commitmentEngineAbi, escrowVaultAbi, eventAdapterAbi, maintainerApprovalConditionAbi } from "@/generated/abis";
 import type { Deployment } from "@/lib/deployment";
+import type { ActivityEntry } from "@/lib/domain";
+
+export type { ActivityEntry };
 import { useContracts, useDeployment } from "./deployment";
 import { ECOSYSTEM_KEY } from "./ecosystem";
 
 const ACTIVITY_KEY = ["activity"] as const;
-
-export interface ActivityEntry {
-  id: string;
-  name: string;
-  args: Record<string, unknown>;
-  txHash: Hex;
-  blockNumber: bigint;
-  logIndex: number;
-  /** Block time, unix seconds. */
-  timestamp: number;
-  /** Browser clock when this entry first appeared after load; drives the graph pulses. */
-  seenAt?: number;
-}
 
 const SOURCES = (d: Deployment) =>
   [
@@ -69,6 +59,7 @@ async function loadActivity(client: PublicClient, d: Deployment): Promise<Activi
     .sort((a, b) => Number(b.blockNumber - a.blockNumber) || b.logIndex - a.logIndex);
 }
 
+/** Every contract event since deployment, newest first; new arrivals get a `seenAt` for the graph pulses. */
 export function useActivity() {
   const client = usePublicClient();
   const deployment = useDeployment();
@@ -107,14 +98,22 @@ export function useLiveRefresh(): void {
   useWatchContractEvent({ ...approval, onLogs: refresh });
 }
 
+const FIRE_EVENTS = new Set(["CommitmentTriggered", "CommitmentExecuted"]);
+
+/** A trigger or execution first seen within the last `windowMs`. */
+const isFreshFire = (
+  entry: ActivityEntry,
+  windowMs: number,
+  now: number,
+): entry is ActivityEntry & { seenAt: number } =>
+  entry.seenAt !== undefined && entry.seenAt !== 0 && now - entry.seenAt <= windowMs && FIRE_EVENTS.has(entry.name);
+
 /** Marks which commitments just fired, so the graph can pulse along the chain that led to them. */
 export function recentFires(entries: ActivityEntry[] | undefined, windowMs = 4_000, now = Date.now()) {
   const fires: { id: number; depth: number; seenAt: number }[] = [];
   for (const entry of entries ?? []) {
-    if (!entry.seenAt || now - entry.seenAt > windowMs) continue;
-    if (entry.name === "CommitmentTriggered" || entry.name === "CommitmentExecuted") {
+    if (isFreshFire(entry, windowMs, now))
       fires.push({ id: Number(entry.args.id), depth: Number(entry.args.depth ?? 0), seenAt: entry.seenAt });
-    }
   }
   return fires;
 }

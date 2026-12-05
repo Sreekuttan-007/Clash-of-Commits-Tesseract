@@ -4,6 +4,7 @@ import type { Abi, Address, Hex } from "viem";
 import { useAccount, usePublicClient, useWriteContract } from "wagmi";
 import { explainError } from "@/lib/errors";
 
+/** Where a transaction is in its lifecycle. */
 export type TxState = "signing" | "pending" | "confirmed" | "failed";
 
 export interface TxRecord {
@@ -39,6 +40,27 @@ interface RunOptions {
 
 const TxContext = createContext<TxContextValue | null>(null);
 
+/** A confirmed transaction's toast clears itself after this long; failures stay until dismissed. */
+const CONFIRMED_VISIBLE_MS = 6_000;
+/** At most this many transactions are shown at once (the newest). */
+const MAX_VISIBLE_TXS = 5;
+
+/** The transactions on screen: add one (returns its id), patch it, or dismiss it. */
+function useTxList() {
+  const [txs, setTxs] = useState<TxRecord[]>([]);
+  const nextId = useRef(1);
+  const add = useCallback((label: string) => {
+    const id = nextId.current++;
+    setTxs((all) => [...all.slice(1 - MAX_VISIBLE_TXS), { id, label, state: "signing" }]);
+    return id;
+  }, []);
+  const update = useCallback((id: number, patch: Partial<TxRecord>) => {
+    setTxs((all) => all.map((tx) => (tx.id === id ? { ...tx, ...patch } : tx)));
+  }, []);
+  const dismiss = useCallback((id: number) => setTxs((all) => all.filter((tx) => tx.id !== id)), []);
+  return { txs, add, update, dismiss };
+}
+
 /**
  * Sends transactions with the lifecycle a user needs to see: signing, pending, then confirmed
  * or failed with a readable reason. The request is simulated first so a revert surfaces as a
@@ -49,18 +71,12 @@ export function TxProvider({ children }: { children: ReactNode }) {
   const client = usePublicClient();
   const { address } = useAccount();
   const queryClient = useQueryClient();
-  const [txs, setTxs] = useState<TxRecord[]>([]);
+  const { txs, add, update, dismiss } = useTxList();
   const [announcement, setAnnouncement] = useState("");
-  const nextId = useRef(1);
-
-  const update = useCallback((id: number, patch: Partial<TxRecord>) => {
-    setTxs((all) => all.map((tx) => (tx.id === id ? { ...tx, ...patch } : tx)));
-  }, []);
 
   const run = useCallback(
     async (label: string, request: WriteRequest, options: RunOptions = {}): Promise<Hex> => {
-      const id = nextId.current++;
-      setTxs((all) => [...all.slice(-4), { id, label, state: "signing" }]);
+      const id = add(label);
       setAnnouncement(`${label}: waiting for your wallet.`);
       try {
         if (!client) throw new Error("Not connected to the chain.");
@@ -75,7 +91,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
         update(id, { state: "confirmed" });
         setAnnouncement(`${label}: confirmed.`);
         // Successes clear themselves; failures stay until dismissed so the reason can be read.
-        setTimeout(() => setTxs((all) => all.filter((tx) => tx.id !== id)), 6_000);
+        setTimeout(() => dismiss(id), CONFIRMED_VISIBLE_MS);
         void queryClient.invalidateQueries();
         return hash;
       } catch (error) {
@@ -85,10 +101,9 @@ export function TxProvider({ children }: { children: ReactNode }) {
         throw error;
       }
     },
-    [address, client, queryClient, update, writeContractAsync],
+    [address, client, queryClient, add, update, dismiss, writeContractAsync],
   );
 
-  const dismiss = useCallback((id: number) => setTxs((all) => all.filter((tx) => tx.id !== id)), []);
   const value = useMemo(
     () => ({ txs, announcement, run, notify: setAnnouncement, dismiss }),
     [txs, announcement, run, dismiss],
@@ -96,6 +111,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
   return <TxContext.Provider value={value}>{children}</TxContext.Provider>;
 }
 
+/** Sends transactions and announcements. Throws outside `TxProvider`. */
 export function useTx(): TxContextValue {
   const value = useContext(TxContext);
   if (!value) throw new Error("useTx must be used inside TxProvider");

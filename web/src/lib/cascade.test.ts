@@ -97,8 +97,7 @@ const entry = (
   name: string,
   args: Record<string, unknown>,
   logIndex: number,
-  seenAt: number | undefined,
-  tx = "0x01",
+  { seenAt, tx = "0x01" }: { seenAt: number | undefined; tx?: string },
 ): ActivityEntry => ({
   id: `${tx}-${logIndex}`,
   name,
@@ -115,10 +114,10 @@ describe("cascadeFromActivity", () => {
 
   it("orders the latest transaction's events oldest first and inherits depth", () => {
     const entries = [
-      entry("CommitmentExecuted", { id: 2n, amount: 3n, depth: 1 }, 3, now - 100),
-      entry("CommitmentPaused", { id: 1n }, 2, now - 100),
-      entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, now - 100),
-      entry("EventAccepted", {}, 0, now - 100),
+      entry("CommitmentExecuted", { id: 2n, amount: 3n, depth: 1 }, 3, { seenAt: now - 100 }),
+      entry("CommitmentPaused", { id: 1n }, 2, { seenAt: now - 100 }),
+      entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, { seenAt: now - 100 }),
+      entry("EventAccepted", {}, 0, { seenAt: now - 100 }),
     ];
     const c = cascadeFromActivity(entries, eco, now)!;
     expect(c.mode).toBe("live");
@@ -133,18 +132,26 @@ describe("cascadeFromActivity", () => {
 
   it("ignores events loaded with the page or older than the window", () => {
     expect(
-      cascadeFromActivity([entry("CommitmentExecuted", { id: 0n, amount: 1n, depth: 0 }, 1, undefined)], eco, now),
+      cascadeFromActivity(
+        [entry("CommitmentExecuted", { id: 0n, amount: 1n, depth: 0 }, 1, { seenAt: undefined })],
+        eco,
+        now,
+      ),
     ).toBeNull();
     expect(
-      cascadeFromActivity([entry("CommitmentExecuted", { id: 0n, amount: 1n, depth: 0 }, 1, now - 7_000)], eco, now),
+      cascadeFromActivity(
+        [entry("CommitmentExecuted", { id: 0n, amount: 1n, depth: 0 }, 1, { seenAt: now - 7_000 })],
+        eco,
+        now,
+      ),
     ).toBeNull();
   });
 
   it("only takes the most recent transaction", () => {
     const c = cascadeFromActivity(
       [
-        entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, now - 50, "0x01"),
-        entry("CommitmentTriggered", { id: 1n, depth: 0 }, 9, now - 10, "0x02"),
+        entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, { seenAt: now - 50, tx: "0x01" }),
+        entry("CommitmentTriggered", { id: 1n, depth: 0 }, 9, { seenAt: now - 10, tx: "0x02" }),
       ],
       eco,
       now,
@@ -156,11 +163,15 @@ describe("cascadeFromActivity", () => {
 describe("cascadeSignature", () => {
   const now = 100_000;
   it("changes when more events of the same transaction arrive", () => {
-    const first = cascadeFromActivity([entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, now - 100)], eco, now)!;
+    const first = cascadeFromActivity(
+      [entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, { seenAt: now - 100 })],
+      eco,
+      now,
+    )!;
     const later = cascadeFromActivity(
       [
-        entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, now - 100),
-        entry("CommitmentExecuted", { id: 2n, amount: 3n, depth: 1 }, 2, now - 10),
+        entry("CommitmentTriggered", { id: 0n, depth: 0 }, 1, { seenAt: now - 100 }),
+        entry("CommitmentExecuted", { id: 2n, amount: 3n, depth: 1 }, 2, { seenAt: now - 10 }),
       ],
       eco,
       now,

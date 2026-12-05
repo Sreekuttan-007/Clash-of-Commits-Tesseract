@@ -60,6 +60,7 @@ export interface NodeCascade {
   leftPct: number;
 }
 
+/** What a commitment card needs to draw itself. */
 export interface CommitmentNodeData extends Record<string, unknown> {
   kind: "commitment";
   commitment: Commitment;
@@ -72,6 +73,7 @@ export interface CommitmentNodeData extends Record<string, unknown> {
   signal?: NodeSignal;
 }
 
+/** What an edge needs to draw a pulse. */
 export interface PulseEdgeData extends Record<string, unknown> {
   /** Changes whenever the edge should pulse again. */
   pulseKey?: number;
@@ -79,6 +81,7 @@ export interface PulseEdgeData extends Record<string, unknown> {
   delayMs?: number;
 }
 
+/** What the graph highlights: the selected node and the blast radius. */
 export interface GraphSelection {
   node?: string;
   /** Project ids and commitment ids highlighted by the Blast Radius preview. */
@@ -86,6 +89,7 @@ export interface GraphSelection {
   affectedProjects: ReadonlySet<string>;
 }
 
+/** A live pulse along an edge, after a commitment fired. */
 export interface Pulse {
   /** The commitment that just fired. */
   id: number;
@@ -95,6 +99,7 @@ export interface Pulse {
 
 const projectNodeId = (id: string) => `p:${id}`;
 const commitmentNodeId = (id: number) => `c:${id}`;
+/** Splits a node id (`p:<projectId>` or `c:<commitmentId>`) into its type and id. */
 export const parseNodeId = (nodeId: string): { type: "project" | "commitment"; id: string } => {
   const [prefix, ...rest] = nodeId.split(":");
   return { type: prefix === "p" ? "project" : "commitment", id: rest.join(":") };

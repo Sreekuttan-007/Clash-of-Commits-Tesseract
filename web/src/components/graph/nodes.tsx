@@ -148,13 +148,76 @@ export function ProjectNode({ data }: NodeProps) {
   );
 }
 
+type CascadeMark = NonNullable<CommitmentNodeData["cascade"]>;
+
+/** Extra delay before the escrow bar drains, after the result has flipped in. */
+const DRAIN_DELAY_MS = 150;
+const COMMITMENT_NODE_WIDTH = 250;
+
+/** While a cascade plays: the result flips in over the status badge, and the escrow bar drains. */
+function CascadeResult({ k }: { k: CascadeMark }) {
+  const landsAt = k.delayMs + TRAVEL_MS;
+  return (
+    <>
+      <span className="pointer-events-none absolute right-2 top-2 [perspective:400px]" aria-hidden>
+        <span
+          className="kc-flip inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm"
+          style={{ background: CASCADE_COLOR[k.kind], animationDelay: `${landsAt}ms` }}
+        >
+          {RESULT_LABEL[k.kind](formatEth(k.amountWei))}
+        </span>
+      </span>
+      <span className="absolute inset-x-0 bottom-0 h-1 bg-line/60" aria-hidden>
+        <span
+          className="kc-drain block h-full"
+          style={
+            {
+              background: CASCADE_COLOR[k.kind],
+              animationDelay: `${landsAt + DRAIN_DELAY_MS}ms`,
+              "--kc-left": `${k.leftPct}%`,
+            } as React.CSSProperties
+          }
+        />
+      </span>
+    </>
+  );
+}
+
+/** The card's text: id and owner with the status, its trigger, and how much it holds. */
+function CommitmentSummary({ d }: { d: CommitmentNodeData }) {
+  const c = d.commitment;
+  return (
+    <>
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", STRIPE[STATUS_META[c.status].tone])} />
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold">
+          <span className="sr-only">Commitment </span>#{c.id}{" "}
+          <span className="text-xs font-normal text-muted">{d.ownerName}</span>
+        </span>
+        <StatusBadge status={c.status} />
+      </span>
+      <span className="truncate text-xs text-muted">When {d.when}</span>
+      <span className="text-xs">
+        <span className="font-medium tabular-nums">{formatEth(c.escrow || c.amount)} ETH</span>{" "}
+        <span className="text-muted">{ACTION_LABEL[c.action]}</span>
+      </span>
+    </>
+  );
+}
+
+/** The fire (or skip) animation's colour and timing, as CSS custom properties. */
+const fireStyle = (k: CascadeMark | undefined) =>
+  k
+    ? ({ "--kc-color": CASCADE_COLOR[k.kind], animationDelay: `${k.delayMs + TRAVEL_MS}ms` } as React.CSSProperties)
+    : undefined;
+
+/** A commitment card on the graph: status, trigger and escrow, plus its cascade animation while one plays. */
 export function CommitmentNode({ data }: NodeProps) {
   const d = data as CommitmentNodeData & { onSelect: () => void };
-  const c = d.commitment;
   const k = d.cascade;
   return (
-    <div style={{ width: 250 }} className="relative">
-      <NodeAura id={`c${c.id}`} signal={d.signal} />
+    <div style={{ width: COMMITMENT_NODE_WIDTH }} className="relative">
+      <NodeAura id={`c${d.commitment.id}`} signal={d.signal} />
       <Handle type="target" position={Position.Top} className="!bg-line" />
       <button
         type="button"
@@ -165,54 +228,10 @@ export function CommitmentNode({ data }: NodeProps) {
           "relative flex flex-col gap-1.5 overflow-hidden py-2.5 pl-3.5 pr-2.5",
           k && (k.kind === "skipped" ? "kc-skip" : "kc-fire"),
         )}
-        style={
-          k
-            ? ({
-                "--kc-color": CASCADE_COLOR[k.kind],
-                animationDelay: `${k.delayMs + TRAVEL_MS}ms`,
-              } as React.CSSProperties)
-            : undefined
-        }
+        style={fireStyle(k)}
       >
-        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", STRIPE[STATUS_META[c.status].tone])} />
-        <span className="flex items-center justify-between gap-2">
-          <span className="text-sm font-semibold">
-            <span className="sr-only">Commitment </span>#{c.id}{" "}
-            <span className="text-xs font-normal text-muted">{d.ownerName}</span>
-          </span>
-          <StatusBadge status={c.status} />
-        </span>
-        <span className="truncate text-xs text-muted">When {d.when}</span>
-        <span className="text-xs">
-          <span className="font-medium tabular-nums">{formatEth(c.escrow || c.amount)} ETH</span>{" "}
-          <span className="text-muted">{ACTION_LABEL[c.action]}</span>
-        </span>
-        {k && (
-          <>
-            {/* The outcome flips in over the status badge when the burst lands. */}
-            <span className="pointer-events-none absolute right-2 top-2 [perspective:400px]" aria-hidden>
-              <span
-                className="kc-flip inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm"
-                style={{ background: CASCADE_COLOR[k.kind], animationDelay: `${k.delayMs + TRAVEL_MS}ms` }}
-              >
-                {RESULT_LABEL[k.kind](formatEth(k.amountWei))}
-              </span>
-            </span>
-            {/* Escrow drains to what is left after this step. */}
-            <span className="absolute inset-x-0 bottom-0 h-1 bg-line/60" aria-hidden>
-              <span
-                className="kc-drain block h-full"
-                style={
-                  {
-                    background: CASCADE_COLOR[k.kind],
-                    animationDelay: `${k.delayMs + TRAVEL_MS + 150}ms`,
-                    "--kc-left": `${k.leftPct}%`,
-                  } as React.CSSProperties
-                }
-              />
-            </span>
-          </>
-        )}
+        <CommitmentSummary d={d} />
+        {k && <CascadeResult k={k} />}
       </button>
       <Handle type="source" position={Position.Bottom} className="!bg-line" />
     </div>

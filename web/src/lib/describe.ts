@@ -18,9 +18,8 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import type { Tone } from "@/components/ui/badgeVariants";
-import type { ActivityEntry } from "@/hooks/activity";
-import { EventKind, SEVERITY_LABEL, SKIP_LABEL, Status } from "./domain";
+import type { Tone } from "./tone";
+import { type ActivityEntry, EventKind, SEVERITY_LABEL, SKIP_LABEL, Status } from "./domain";
 import { formatEth, shortAddress } from "./format";
 import type { Address } from "viem";
 

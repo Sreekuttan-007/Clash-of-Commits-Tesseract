@@ -1,7 +1,10 @@
-import type { useViewer } from "@/hooks/viewer";
 import { type Commitment, Status, isLive } from "./domain";
 
-type Viewer = ReturnType<typeof useViewer>;
+/** What the actions depend on about the connected account (see `useViewer`). */
+export interface Viewer {
+  isFunder: (c: Commitment) => boolean;
+  canApproveSubscription: (c: Commitment) => boolean;
+}
 
 const MS_PER_SECOND = 1000;
 

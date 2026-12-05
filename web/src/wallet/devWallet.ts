@@ -23,13 +23,13 @@ export const devWalletControl = {
   },
 };
 
-function createProvider(options: DevWalletOptions, initial: Address) {
-  let active = initial;
-  const listeners = new Map<string, Set<Listener>>();
-  let nextId = 1;
+type Rpc = (method: string, params?: unknown[]) => Promise<unknown>;
 
-  const rpc = async (method: string, params: unknown[] = []): Promise<unknown> => {
-    const response = await fetch(options.rpcUrl, {
+/** A JSON-RPC client for the node; node errors are rethrown with their `code` and `data`. */
+function createRpc(rpcUrl: string): Rpc {
+  let nextId = 1;
+  return async (method, params = []) => {
+    const response = await fetch(rpcUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }),
@@ -42,6 +42,26 @@ function createProvider(options: DevWalletOptions, initial: Address) {
       throw Object.assign(new Error(body.error.message), { code: body.error.code, data: body.error.data });
     return body.result;
   };
+}
+
+/** The minimal EIP-1193 event surface wagmi needs: `on`, `removeListener` and an emitter. */
+function createEvents() {
+  const listeners = new Map<string, Set<Listener>>();
+  return {
+    on: (event: string, listener: Listener) => {
+      const set = listeners.get(event) ?? new Set();
+      set.add(listener);
+      listeners.set(event, set);
+    },
+    removeListener: (event: string, listener: Listener) => listeners.get(event)?.delete(listener),
+    emit: (event: string, ...args: unknown[]) => listeners.get(event)?.forEach((listener) => listener(...args)),
+  };
+}
+
+function createProvider(options: DevWalletOptions, initial: Address) {
+  let active = initial;
+  const events = createEvents();
+  const rpc = createRpc(options.rpcUrl);
 
   const request = (async ({ method, params }: { method: string; params?: unknown }) => {
     switch (method) {
@@ -64,18 +84,14 @@ function createProvider(options: DevWalletOptions, initial: Address) {
 
   return {
     request,
-    on: (event: string, listener: Listener) => {
-      const set = listeners.get(event) ?? new Set();
-      set.add(listener);
-      listeners.set(event, set);
-    },
-    removeListener: (event: string, listener: Listener) => listeners.get(event)?.delete(listener),
+    on: events.on,
+    removeListener: events.removeListener,
     get active() {
       return active;
     },
     select(address: Address) {
       active = address;
-      listeners.get("accountsChanged")?.forEach((listener) => listener([address]));
+      events.emit("accountsChanged", [address]);
     },
   };
 }

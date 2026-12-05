@@ -66,6 +66,7 @@ export function MobileTabs() {
   );
 }
 
+/** Lets keyboard users jump past the navigation straight to the main content. */
 export function SkipLink() {
   return (
     <a

@@ -52,37 +52,44 @@ function usePreviewCascade(ecosystem: Ecosystem | undefined): Cascade | null {
   return cascadeFromPreview(data[0], ecosystem, libA);
 }
 
+/** The numbered marker: a tick when done, highlighted when current. */
+function StepMarker({ index, done, current }: { index: number; done: boolean; current: boolean }) {
+  const tone = done ? "bg-ok text-white" : current ? "bg-cyan text-bg" : "bg-surface-2 text-muted";
+  return (
+    <span
+      aria-hidden
+      className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold", tone)}
+    >
+      {done ? <Check className="h-3 w-3" /> : index + 1}
+    </span>
+  );
+}
+
+function StepItem({ step, index, done, current }: { step: DemoStep; index: number; done: boolean; current: boolean }) {
+  return (
+    <li
+      aria-current={current ? "step" : undefined}
+      className={cn(
+        "flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm",
+        current && "bg-cyan/10 font-semibold text-fg",
+        !current && !done && "text-muted",
+      )}
+    >
+      <StepMarker index={index} done={done} current={current} />
+      <span>
+        {step.title}
+        {done && <span className="sr-only"> (done)</span>}
+      </span>
+    </li>
+  );
+}
+
 function StepList({ track, done, current }: { track: DemoTrack; done: readonly boolean[]; current?: DemoStep }) {
   return (
     <ol className="space-y-1" aria-label={`${track.title} steps`}>
-      {track.steps.map((step, i) => {
-        const isCurrent = step.id === current?.id;
-        return (
-          <li
-            key={step.id}
-            aria-current={isCurrent ? "step" : undefined}
-            className={cn(
-              "flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm",
-              isCurrent && "bg-cyan/10 font-semibold text-fg",
-              !isCurrent && !done[i] && "text-muted",
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                "grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold",
-                done[i] ? "bg-ok text-white" : isCurrent ? "bg-cyan text-bg" : "bg-surface-2 text-muted",
-              )}
-            >
-              {done[i] ? <Check className="h-3 w-3" /> : i + 1}
-            </span>
-            <span>
-              {step.title}
-              {done[i] && <span className="sr-only"> (done)</span>}
-            </span>
-          </li>
-        );
-      })}
+      {track.steps.map((step, i) => (
+        <StepItem key={step.id} step={step} index={i} done={done[i] ?? false} current={step.id === current?.id} />
+      ))}
     </ol>
   );
 }
@@ -136,6 +143,62 @@ function ResetButton({ onReset }: { onReset: () => Promise<void> }) {
   );
 }
 
+function TrackSwitcher({ trackId, onChange }: { trackId: DemoTrack["id"]; onChange: (id: DemoTrack["id"]) => void }) {
+  return (
+    <div
+      className="inline-flex w-full rounded-lg border border-line bg-surface-2 p-0.5"
+      role="group"
+      aria-label="Demo track"
+    >
+      {TRACKS.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          aria-pressed={t.id === trackId}
+          onClick={() => onChange(t.id)}
+          className={cn(
+            "flex-1 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors",
+            t.id === trackId ? "bg-surface text-cyan shadow-sm" : "text-muted hover:text-fg",
+          )}
+        >
+          {t.title}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What to do now: reset first, run the current step, or nothing left (track complete). Announced politely. */
+function NextAction({
+  needsReset,
+  next,
+  finished,
+  runner,
+}: {
+  needsReset: boolean;
+  next?: DemoStep;
+  finished: boolean;
+  runner: ReturnType<typeof useDemoRunner>;
+}) {
+  return (
+    <div aria-live="polite">
+      {needsReset && (
+        <p role="note" className="rounded-lg bg-amber/10 px-3 py-2 text-sm text-amber">
+          This track starts from the freshly seeded ecosystem. Reset the demo first.
+        </p>
+      )}
+      {!needsReset && next && (
+        <CurrentStep step={next} running={runner.running === next.id} onRun={() => void runner.run(next)} />
+      )}
+      {finished && (
+        <p className="rounded-lg bg-ok/10 px-3 py-2 text-sm text-ok">
+          Track complete. Reset to run it again, or switch tracks.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * The presenter's script: two tracks (a breaking release, a security advisory), one step at a
  * time, each with what to say and a Run button that performs it for real. Local demo only.
@@ -175,46 +238,10 @@ export function GuidedDemo({
       title="Guided demo"
       hint="Run the story one step at a time. Each step is real: webhooks, signatures, transactions."
     >
-      <div
-        className="inline-flex w-full rounded-lg border border-line bg-surface-2 p-0.5"
-        role="group"
-        aria-label="Demo track"
-      >
-        {TRACKS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-pressed={t.id === trackId}
-            onClick={() => setTrackId(t.id)}
-            className={cn(
-              "flex-1 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors",
-              t.id === trackId ? "bg-surface text-cyan shadow-sm" : "text-muted hover:text-fg",
-            )}
-          >
-            {t.title}
-          </button>
-        ))}
-      </div>
+      <TrackSwitcher trackId={trackId} onChange={setTrackId} />
       <p className="text-xs text-muted">{track.summary}</p>
-
       <StepList track={track} done={done} current={next} />
-
-      <div aria-live="polite">
-        {needsReset && (
-          <p role="note" className="rounded-lg bg-amber/10 px-3 py-2 text-sm text-amber">
-            This track starts from the freshly seeded ecosystem. Reset the demo first.
-          </p>
-        )}
-        {!needsReset && next && (
-          <CurrentStep step={next} running={runner.running === next.id} onRun={() => void runner.run(next)} />
-        )}
-        {finished && (
-          <p className="rounded-lg bg-ok/10 px-3 py-2 text-sm text-ok">
-            Track complete. Reset to run it again, or switch tracks.
-          </p>
-        )}
-      </div>
-
+      <NextAction needsReset={needsReset} next={next} finished={finished} runner={runner} />
       <div className="flex justify-end">
         <ResetButton onReset={runner.reset} />
       </div>

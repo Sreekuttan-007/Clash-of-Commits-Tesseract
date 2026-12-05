@@ -12,6 +12,7 @@ export function isDevSignedIn(): boolean {
   }
 }
 
+/** Records whether the person signed in with the demo wallet in this tab. */
 export function setDevSignedIn(value: boolean): void {
   try {
     if (value) localStorage.setItem(KEY, "1");

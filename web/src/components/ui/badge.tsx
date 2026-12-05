@@ -5,6 +5,7 @@ import { badgeVariants, type Tone } from "./badgeVariants";
 
 export type { Tone };
 
+/** A small labelled pill in one of the shared tones. */
 export function Badge({
   className,
   tone,

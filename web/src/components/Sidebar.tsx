@@ -3,12 +3,14 @@ import { PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+/** One sidebar entry: the tab it opens, its label and icon. */
 export interface NavItem {
   value: string;
   label: string;
   icon: LucideIcon;
 }
 
+/** A titled group of sidebar entries. */
 export interface NavGroup {
   title: string;
   items: readonly NavItem[];

@@ -1,6 +1,5 @@
 import type { Hex } from "viem";
-import type { ActivityEntry } from "@/hooks/activity";
-import { StepKind, TriggerKind, type Ecosystem } from "./domain";
+import { type ActivityEntry, StepKind, TriggerKind, type Ecosystem } from "./domain";
 
 /** One thing that happens to one commitment during a cascade. */
 export type CascadeKind = "opened" | "paid" | "paused" | "resumed" | "drained" | "skipped";
@@ -16,6 +15,7 @@ export interface CascadeStep {
   projectId: Hex;
 }
 
+/** A cascade to animate: where it started, its ordered steps, and whether it is real or a dry run. */
 export interface Cascade {
   sourceProjectId: Hex;
   steps: CascadeStep[];
@@ -136,4 +136,23 @@ export function cascadeFromActivity(
  */
 export function cascadeSignature(cascade: Cascade): string {
   return `${cascade.txHash ?? "preview"}:${cascade.steps.length}`;
+}
+
+/** When each step of a cascade plays. */
+export interface Schedule {
+  /** Start time of each step, same order as `cascade.steps`. */
+  startMs: number[];
+  /** When the last step has settled. */
+  durationMs: number;
+  levels: number;
+}
+
+/** A cascade on screen: what is playing, its timing, and when it began. */
+export interface PlayerState {
+  /** Changes on every play, so animations restart. */
+  key: number;
+  cascade: Cascade;
+  schedule: Schedule;
+  /** `performance.now()` when playback began. */
+  startedAt: number;
 }

@@ -21,6 +21,7 @@ export const NAV: readonly NavGroup[] = [
 
 export const TABS = NAV.flatMap((g) => g.items);
 
+/** The workspace's tabs, one per sidebar entry. */
 export type Tab = "graph" | "activity" | "create" | "bounties";
 
 export const PAGE_TITLE: Record<Tab, string> = {

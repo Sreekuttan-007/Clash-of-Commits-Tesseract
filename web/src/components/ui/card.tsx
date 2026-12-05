@@ -6,18 +6,22 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("panel", className)} {...props} />;
 }
 
+/** The card's title area. */
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("flex flex-col gap-1 p-4 pb-2", className)} {...props} />;
 }
 
+/** The card's heading (an h3). */
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return <h2 className={cn("text-lg font-semibold leading-tight", className)} {...props} />;
 }
 
+/** A muted line under the card title. */
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
   return <p className={cn("text-sm text-muted", className)} {...props} />;
 }
 
+/** The card's body. */
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("p-4 pt-2", className)} {...props} />;
 }

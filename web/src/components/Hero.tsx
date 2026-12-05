@@ -9,6 +9,7 @@ function followPointer(e: PointerEvent<HTMLElement>) {
   e.currentTarget.style.setProperty("--torch-y", `${e.clientY - box.top}px`);
 }
 
+/** The workspace banner: what Kascade does, with shortcuts to create a commitment or open the bounty board. */
 export function Hero({ onCreate, onBounties }: { onCreate: () => void; onBounties: () => void }) {
   return (
     <section

@@ -16,46 +16,11 @@ export function useAddressChain(total: number, reduced: boolean) {
   const [address, setAddress] = useState("");
   const [touched, setTouched] = useState(false);
   const [fast, setFast] = useState(false);
-  const [shown, setShown] = useState(0);
-  const [pulseKey, setPulseKey] = useState<number | null>(null);
-  const [ready, setReady] = useState(false);
 
   const progress = addressProgress(address);
-  const desired = linkedBlocks(progress, total);
   const valid = isAddress(address.trim());
-  const complete = valid && shown === total;
-
-  useEffect(() => {
-    if (!fast || reduced) {
-      setShown(desired);
-      return;
-    }
-    // Driven by elapsed time from where the chain stands now, so a slow frame never stretches it.
-    let current = 0;
-    setShown((s) => (current = s));
-    const started = performance.now();
-    const id = setInterval(() => {
-      const steps = Math.floor((performance.now() - started) / PASTE_STEP_MS);
-      const next = current + Math.sign(desired - current) * Math.min(steps, Math.abs(desired - current));
-      setShown(next);
-      if (next === desired) {
-        clearInterval(id);
-        setFast(false);
-      }
-    }, PASTE_STEP_MS / 2);
-    return () => clearInterval(id);
-  }, [fast, reduced, desired]);
-
-  useEffect(() => {
-    if (!complete) {
-      setPulseKey(null);
-      setReady(false);
-      return;
-    }
-    setPulseKey(Date.now());
-    const id = setTimeout(() => setReady(true), reduced ? 0 : PULSE_MS);
-    return () => clearTimeout(id);
-  }, [complete, reduced]);
+  const shown = useLinkedBlocks(linkedBlocks(progress, total), { fast, reduced, setFast });
+  const { pulseKey, ready } = useCompletionPulse(valid && shown === total, reduced);
 
   return {
     address,
@@ -80,4 +45,54 @@ export function useAddressChain(total: number, reduced: boolean) {
       setAddress(next);
     },
   };
+}
+
+/**
+ * How many blocks are drawn linked. Normally it follows `desired` at once; in `fast` mode (a paste)
+ * it walks there one block per PASTE_STEP_MS, then turns `fast` off.
+ */
+function useLinkedBlocks(
+  desired: number,
+  mode: { fast: boolean; reduced: boolean; setFast: (fast: boolean) => void },
+): number {
+  const [shown, setShown] = useState(0);
+  const { fast, reduced, setFast } = mode;
+  useEffect(() => {
+    if (!fast || reduced) {
+      setShown(desired);
+      return;
+    }
+    // Driven by elapsed time from where the chain stands now, so a slow frame never stretches it.
+    let current = 0;
+    setShown((s) => (current = s));
+    const started = performance.now();
+    const id = setInterval(() => {
+      const steps = Math.floor((performance.now() - started) / PASTE_STEP_MS);
+      const next = current + Math.sign(desired - current) * Math.min(steps, Math.abs(desired - current));
+      setShown(next);
+      if (next === desired) {
+        clearInterval(id);
+        setFast(false);
+      }
+    }, PASTE_STEP_MS / 2);
+    return () => clearInterval(id);
+  }, [fast, reduced, desired, setFast]);
+  return shown;
+}
+
+/** Once the chain is complete: a pulse key for the light animation, then `ready` after PULSE_MS. */
+function useCompletionPulse(complete: boolean, reduced: boolean) {
+  const [pulseKey, setPulseKey] = useState<number | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!complete) {
+      setPulseKey(null);
+      setReady(false);
+      return;
+    }
+    setPulseKey(Date.now());
+    const id = setTimeout(() => setReady(true), reduced ? 0 : PULSE_MS);
+    return () => clearTimeout(id);
+  }, [complete, reduced]);
+  return { pulseKey, ready };
 }

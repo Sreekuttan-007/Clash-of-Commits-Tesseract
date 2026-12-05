@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Cascade } from "@/lib/cascade";
+import type { Cascade, PlayerState, Schedule } from "@/lib/cascade";
+
+export type { PlayerState, Schedule };
 
 export const LEVEL_GAP_MS = 1_150;
 export const MAX_PLAYBACK_MS = 12_000;
@@ -11,14 +13,6 @@ export const TRAVEL_MS = 1_300;
 export const HOLD_MS = 3_000;
 /** How long the finished result stays on screen before the graph returns to normal. */
 export const RESULT_MS = 8_000;
-
-export interface Schedule {
-  /** Start time of each step, same order as `cascade.steps`. */
-  startMs: number[];
-  /** When the last step has settled. */
-  durationMs: number;
-  levels: number;
-}
 
 /**
  * Consecutive steps at the same depth form one level and start together; each level starts one
@@ -40,14 +34,8 @@ export function scheduleCascade(cascade: Cascade): Schedule {
   };
 }
 
-export interface PlayerState {
-  /** Changes on every play, so animations restart. */
-  key: number;
-  cascade: Cascade;
-  schedule: Schedule;
-  /** `performance.now()` when playback began. */
-  startedAt: number;
-}
+/** The player's handle: what is playing, and the controls. */
+export type CascadePlayer = ReturnType<typeof useCascadePlayer>;
 
 /** Plays cascades one at a time; a cascade that arrives mid-play waits its turn. */
 export function useCascadePlayer() {

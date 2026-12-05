@@ -25,6 +25,8 @@ export default tseslint.config(
       "max-nested-callbacks": ["error", 3],
       "max-params": ["error", 4],
       "max-lines-per-function": ["error", { max: 40, skipBlankLines: true, skipComments: true }],
+      // Indexing may miss (noUncheckedIndexedAccess): handle the gap instead of asserting it away.
+      "@typescript-eslint/no-non-null-assertion": "error",
       // node:test's describe/it return promises the runner itself tracks; awaiting them is not required.
       "@typescript-eslint/no-floating-promises": [
         "error",
@@ -49,6 +51,8 @@ export default tseslint.config(
       // A describe block is a list of cases, not a function to read top to bottom.
       "max-lines-per-function": "off",
       "max-nested-callbacks": ["error", 5],
+      // A lookup that misses throws and fails the test, which is the report a test wants.
+      "@typescript-eslint/no-non-null-assertion": "off",
     },
   },
 );

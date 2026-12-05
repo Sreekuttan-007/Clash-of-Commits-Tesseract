@@ -1,3 +1,5 @@
+import { evictOldest } from "./boundedMap.js";
+
 /** A small per-key token bucket: `capacity` requests, refilled evenly over `windowMs`. */
 export interface RateLimiter {
   /** True when the caller may proceed; false when they should be told to slow down. */
@@ -28,7 +30,7 @@ export function createRateLimiter({
       bucket.at = t;
       buckets.delete(key); // re-insert so the map stays ordered oldest-first
       buckets.set(key, bucket);
-      if (buckets.size > maxKeys) buckets.delete(buckets.keys().next().value!);
+      evictOldest(buckets, maxKeys);
       if (bucket.tokens < 1) return false;
       bucket.tokens -= 1;
       return true;

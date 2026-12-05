@@ -18,10 +18,10 @@ export function signPayload(rawBody: Buffer | string, secret: string): string {
  * The body must be the exact bytes GitHub sent. Never pass re-serialised JSON.
  */
 export function verifySignature(rawBody: Buffer, header: string | undefined, secrets: readonly string[]): boolean {
-  const match = header === undefined ? null : SIGNATURE_FORMAT.exec(header);
-  if (!match || secrets.length === 0) return false;
+  const hex = header === undefined ? undefined : SIGNATURE_FORMAT.exec(header)?.[1];
+  if (hex === undefined || secrets.length === 0) return false;
 
-  const received = Buffer.from(match[1]!, "hex");
+  const received = Buffer.from(hex, "hex");
   let valid = false;
   for (const secret of secrets) {
     if (secret.length === 0) continue;

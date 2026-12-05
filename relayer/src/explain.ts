@@ -3,6 +3,7 @@
  * The API key stays on the relayer; the browser only ever sees the answer.
  */
 
+import { evictOldest } from "./boundedMap.js";
 import { sanitizeForPrompt } from "./promptGuard.js";
 
 export const MAX_FACTS_LENGTH = 2_000;
@@ -49,7 +50,7 @@ function lruGet(cache: Map<string, string>, key: string): string | undefined {
 
 function lruSet(cache: Map<string, string>, key: string, value: string): void {
   cache.set(key, value);
-  if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+  evictOldest(cache, CACHE_LIMIT);
 }
 
 function chatRequest(model: string, facts: string): string {

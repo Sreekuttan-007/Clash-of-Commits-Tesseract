@@ -3,7 +3,7 @@
  * limits (complexity 8, 40 lines, 4 parameters, nesting 3); these hold the module boundaries.
  *
  *     main  ->  server  ->  routes/  ->  services (store, worker, chain, explain, reconcile, demoReset)
- *                                  \->  pure modules (events, hmac, signer, requests, promptGuard, rateLimit, simulate, http)
+ *                                  \->  pure modules (events, hmac, signer, requests, promptGuard, rateLimit, boundedMap, simulate, http)
  *
  * Pure modules do no I/O of their own: no database, no chain client, no HTTP server, no process
  * environment. That is what lets the security-critical parsing and signing be unit-tested exhaustively.
@@ -17,7 +17,7 @@ const SRC = import.meta.dirname;
 const MAX_MODULE_LINES = 300;
 
 /** Modules that must stay free of I/O. */
-const PURE = ["events", "hmac", "signer", "requests", "promptGuard", "rateLimit", "simulate", "http"];
+const PURE = ["events", "hmac", "signer", "requests", "promptGuard", "rateLimit", "boundedMap", "simulate", "http"];
 /** What a pure module may not import: storage, chain clients, servers, the environment. */
 const IO_IMPORTS =
   /from "(node:sqlite|node:fs|node:child_process|\.\/(store|chain|worker|server|main|config|reconcile|demoReset|githubApi)\.js|\.\/routes\/)/;

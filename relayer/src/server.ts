@@ -57,7 +57,7 @@ function routeTable(options: ServerOptions): Record<string, Handler> {
   return {
     "POST /webhooks/github": webhookRoute({ ...options, maxBodyBytes, now }),
     "POST /explain": explainRoute({ explain: options.explain, corsOrigin, log, limiter: options.explainLimiter }),
-    ...demoRoutes({ demo: options.demo, store, secret: options.secrets[0]!, corsOrigin, log, maxBodyBytes, now }),
+    ...demoRoutes({ demo: options.demo, store, secret: options.secrets[0] ?? "", corsOrigin, log, maxBodyBytes, now }),
     "GET /deliveries": (_request, response) =>
       sendJson(response, 200, { deliveries: store.recent(RECENT_DELIVERIES), counts: store.countByStatus() }),
     "GET /healthz": (_request, response) => sendJson(response, 200, { ok: true }),

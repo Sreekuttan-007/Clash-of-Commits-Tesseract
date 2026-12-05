@@ -2,7 +2,7 @@
 
 export const ADDRESS_HEX_LENGTH = 40;
 /** A single change that adds more characters than this is treated as a paste. */
-export const PASTE_JUMP = 8;
+const PASTE_JUMP = 8;
 
 /** Valid hex characters after a leading 0x, as a share of a full address (0 to 1). */
 export function addressProgress(value: string): number {

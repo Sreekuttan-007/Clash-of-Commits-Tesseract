@@ -5,13 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Section } from "@/components/ui/card";
 import { useDeployment } from "@/hooks/deployment";
 import { useTx } from "@/hooks/tx";
+import { DeliveriesResponseSchema, type DeliveryRowSchema } from "@/lib/schemas";
+import type { z } from "zod";
 
-interface DeliveryRow {
-  deliveryId: string;
-  eventName: string;
-  status: "pending" | "processing" | "done" | "ignored" | "failed";
-  detail: string | null;
-}
+type DeliveryRow = z.infer<typeof DeliveryRowSchema>;
 
 const TONE: Record<DeliveryRow["status"], Tone> = { pending: "amber", processing: "amber", done: "ok", ignored: "neutral", failed: "bad" };
 
@@ -26,7 +23,7 @@ export function DemoPanel() {
 
   const deliveries = useQuery({
     queryKey: ["deliveries"],
-    queryFn: async () => ((await (await fetch(`${relayerUrl}/deliveries`)).json()) as { deliveries: DeliveryRow[] }).deliveries,
+    queryFn: async () => DeliveriesResponseSchema.parse(await (await fetch(`${relayerUrl}/deliveries`)).json()).deliveries,
     refetchInterval: 2_000,
     retry: false,
   });

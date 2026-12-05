@@ -28,9 +28,6 @@ export type Severity = (typeof Severity)[keyof typeof Severity];
 export const StepKind = { Triggered: 0, Executed: 1, Paused: 2, Resumed: 3, Drained: 4, Skipped: 5 } as const;
 export type StepKind = (typeof StepKind)[keyof typeof StepKind];
 
-export const SkipReason = { ConditionNotMet: 0, Expired: 1, Paused: 2, DepthLimit: 3, BudgetExhausted: 4 } as const;
-export type SkipReason = (typeof SkipReason)[keyof typeof SkipReason];
-
 export const SEVERITY_LABEL = ["Patch", "Minor", "Major", "Critical"] as const;
 export const ACTION_LABEL = ["migration bounty", "grant", "patch bounty"] as const;
 export const SKIP_LABEL = [

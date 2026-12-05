@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
-import { parseEventLogs, type Address, type Hex, type Log, type PublicClient } from "viem";
+import { parseEventLogs, type Hex, type PublicClient } from "viem";
 import { usePublicClient, useWatchContractEvent } from "wagmi";
 import {
   commitmentEngineAbi,
@@ -12,7 +12,7 @@ import type { Deployment } from "@/lib/deployment";
 import { useContracts, useDeployment } from "./deployment";
 import { ECOSYSTEM_KEY } from "./ecosystem";
 
-export const ACTIVITY_KEY = ["activity"] as const;
+const ACTIVITY_KEY = ["activity"] as const;
 
 export interface ActivityEntry {
   id: string;
@@ -36,13 +36,13 @@ const SOURCES = (d: Deployment) =>
   ] as const;
 
 /** Every lifecycle event the contracts emitted since deployment, newest first. */
-export async function loadActivity(client: PublicClient, d: Deployment): Promise<ActivityEntry[]> {
+async function loadActivity(client: PublicClient, d: Deployment): Promise<ActivityEntry[]> {
   const fromBlock = BigInt(d.deployBlock);
   const entries: Omit<ActivityEntry, "timestamp">[] = [];
 
   for (const source of SOURCES(d)) {
     const logs = await client.getLogs({ address: source.address, fromBlock });
-    for (const log of parseEventLogs({ abi: source.abi, logs: logs as Log[] }) as unknown as {
+    for (const log of parseEventLogs({ abi: source.abi, logs: logs }) as unknown as {
       eventName: string; args: Record<string, unknown>; transactionHash: Hex; blockNumber: bigint; logIndex: number;
     }[]) {
       entries.push({
@@ -86,7 +86,7 @@ export function useActivity() {
         if (!seen.current.has(entry.id)) seen.current.set(entry.id, initialised.current ? now : 0);
       }
       initialised.current = true;
-      return entries.map((entry) => ({ ...entry, seenAt: seen.current.get(entry.id) || undefined }));
+      return entries.map((entry) => ({ ...entry, seenAt: seen.current.get(entry.id) }));
     },
     enabled: client !== undefined,
     refetchInterval: 5_000,
@@ -120,4 +120,3 @@ export function recentFires(entries: ActivityEntry[] | undefined, windowMs = 4_0
   return fires;
 }
 
-export type { Address };

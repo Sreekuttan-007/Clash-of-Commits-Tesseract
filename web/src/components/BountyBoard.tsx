@@ -29,7 +29,7 @@ export function BountyBoard({
   const { data: pending } = useReadContract({
     ...vault,
     functionName: "pendingOf",
-    args: [address as `0x${string}`],
+    args: [address!],
     query: { enabled: !!address, refetchInterval: 3_000 },
   });
 
@@ -39,7 +39,7 @@ export function BountyBoard({
   const awaiting = (ecosystem?.commitments ?? []).filter((c) => c.status === Status.PendingApproval && viewer.canApproveSubscription(c));
   const name = (id: string) => shortName(ecosystem?.projects.find((p) => p.id === id)?.name ?? "?");
   const prRefOf = (id: number): Hex | undefined => activity?.find((e) => e.name === "FixSubmitted" && Number(e.args.id) === id)?.args.prRef as Hex | undefined;
-  const owed = (pending ?? 0n) as bigint;
+  const owed = (pending ?? 0n);
 
   return (
     <div className="space-y-4">
@@ -49,7 +49,7 @@ export function BountyBoard({
             <p className="text-sm text-muted">Withdrawable balance</p>
             <p className="text-xl font-semibold tabular-nums">{formatEth(owed)} ETH</p>
           </div>
-          <Button variant="primary" disabled={owed === 0n} onClick={() => void tx.run("Withdraw", { ...vault, functionName: "withdraw" }).catch(() => {})}>
+          <Button variant="primary" disabled={owed === 0n} onClick={() => void tx.run("Withdraw", { ...vault, functionName: "withdraw" }).catch(() => undefined /* the toast already shows the error */)}>
             <Coins className="h-4 w-4" aria-hidden /> Withdraw
           </Button>
         </CardContent>

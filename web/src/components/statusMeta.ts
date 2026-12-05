@@ -12,7 +12,7 @@ import {
 import type { Tone } from "@/components/ui/badgeVariants";
 import { Status } from "@/lib/domain";
 
-export interface StatusMeta {
+interface StatusMeta {
   label: string;
   icon: LucideIcon;
   tone: Tone;

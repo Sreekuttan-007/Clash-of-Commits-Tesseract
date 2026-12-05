@@ -15,7 +15,7 @@ export function NodeExplainer({ ecosystem, nodeId, onClose }: { ecosystem: Ecosy
     gcTime: 0,
     queryFn: async ({ signal }) => {
       // Hold the thinking bubble briefly so it reads as an answer arriving, even when the summary is instant.
-      const [ai] = await Promise.all([fetchExplanation(relayerUrl, facts as string, signal), new Promise((r) => setTimeout(r, 1_000))]);
+      const [ai] = await Promise.all([fetchExplanation(relayerUrl, facts!, signal), new Promise((r) => setTimeout(r, 1_000))]);
       return { ai };
     },
   });

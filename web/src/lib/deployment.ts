@@ -1,4 +1,5 @@
 import type { Address } from "viem";
+import { DeploymentSchema } from "./schemas";
 
 export interface DemoAccount {
   label: string;
@@ -30,5 +31,9 @@ export interface Deployment {
 export async function loadDeployment(): Promise<Deployment> {
   const response = await fetch("/deployment.json", { cache: "no-store" });
   if (!response.ok) throw new Error("No deployment found. Run `npm run dev` to deploy the contracts.");
-  return (await response.json()) as Deployment;
+  const parsed = DeploymentSchema.safeParse(await response.json());
+  if (!parsed.success) {
+    throw new Error(`deployment.json is invalid (${parsed.error.issues[0]?.path.join(".") ?? "?"}). Restart \`npm run dev\` to rewrite it.`);
+  }
+  return parsed.data;
 }

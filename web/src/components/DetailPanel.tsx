@@ -30,7 +30,7 @@ export function DetailPanel({
 
   return (
     <Sheet
-      open={!!(project || commitment)}
+      open={!!(project ?? commitment)}
       onOpenChange={(open) => !open && onClose()}
       title={project ? project.name : commitment ? `Commitment #${commitment.id}` : "Details"}
       description={project ? "Project in the dependency graph" : "A WHEN / IF / THEN commitment"}

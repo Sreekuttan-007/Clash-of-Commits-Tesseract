@@ -4,9 +4,9 @@ import type { Abi, Hex } from "viem";
 import { useAccount, usePublicClient, useWriteContract } from "wagmi";
 import { explainError } from "@/lib/errors";
 
-export type TxState = "signing" | "pending" | "confirmed" | "failed";
+type TxState = "signing" | "pending" | "confirmed" | "failed";
 
-export interface TxRecord {
+interface TxRecord {
   id: number;
   label: string;
   state: TxState;
@@ -24,7 +24,7 @@ interface TxContextValue {
   dismiss: (id: number) => void;
 }
 
-export interface WriteRequest {
+interface WriteRequest {
   address: `0x${string}`;
   abi: Abi;
   functionName: string;

@@ -27,7 +27,7 @@ export interface Cascade {
 }
 
 /** A step returned by the BlastRadius contract's `preview`. */
-export interface PreviewStep {
+interface PreviewStep {
   id: bigint;
   depth: number;
   kind: number;

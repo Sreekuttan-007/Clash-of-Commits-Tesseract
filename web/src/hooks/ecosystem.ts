@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { decodeAbiParameters, parseEventLogs, type Address, type Hex, type PublicClient } from "viem";
+import { decodeAbiParameters, parseEventLogs, type Hex, type PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
 import {
   commitmentEngineAbi,
@@ -24,7 +24,7 @@ import { useDeployment } from "./deployment";
 export const ECOSYSTEM_KEY = ["ecosystem"] as const;
 
 /** Rebuilds the graph from the registry's events, then reads each commitment's current state. */
-export async function loadEcosystem(client: PublicClient, d: Deployment): Promise<Ecosystem> {
+async function loadEcosystem(client: PublicClient, d: Deployment): Promise<Ecosystem> {
   const fromBlock = BigInt(d.deployBlock);
   const registryLogs = parseEventLogs({
     abi: projectRegistryAbi,
@@ -61,26 +61,19 @@ export async function loadEcosystem(client: PublicClient, d: Deployment): Promis
   const ids = Array.from({ length: count }, (_, i) => i);
 
   // Plain parallel reads rather than Multicall3, which a fresh local chain may not have.
-  const read = (address: Address, abi: typeof commitmentEngineAbi | typeof escrowVaultAbi, functionName: string, id: number) =>
-    client.readContract({ address, abi, functionName, args: [BigInt(id)] } as never);
-  const reads = (
-    await Promise.all(
-      ids.map((id) =>
-        Promise.all([
-          read(d.engine, commitmentEngineAbi, "getCommitment", id),
-          read(d.vault, escrowVaultAbi, "escrowOf", id),
-          read(d.engine, commitmentEngineAbi, "configOf", id),
-        ]),
-      ),
-    )
-  ).flat() as unknown[];
+  // Each read is fully typed by the ABI, so the commitment fields below need no casts.
+  const rows = await Promise.all(
+    ids.map((id) => {
+      const args = [BigInt(id)] as const;
+      return Promise.all([
+        client.readContract({ address: d.engine, abi: commitmentEngineAbi, functionName: "getCommitment", args }),
+        client.readContract({ address: d.vault, abi: escrowVaultAbi, functionName: "escrowOf", args }),
+        client.readContract({ address: d.engine, abi: commitmentEngineAbi, functionName: "configOf", args }),
+      ]);
+    }),
+  );
 
-  const commitments: Commitment[] = ids.map((id) => {
-    const c = reads[id * 3] as {
-      funder: Address; expiry: number; createdAt: number; status: number; action: number; beneficiary: Address;
-      amount: bigint; projectId: Hex; source: Hex; payee: Hex; trigger: number;
-    };
-    const config = reads[id * 3 + 2] as Hex;
+  const commitments: Commitment[] = rows.map(([c, escrow, config], id) => {
     let eventKind: EventKind | null = null;
     let minSeverity: Severity | null = null;
     if (config !== "0x") {
@@ -98,7 +91,7 @@ export async function loadEcosystem(client: PublicClient, d: Deployment): Promis
       action: c.action as ActionKind,
       status: c.status as Status,
       amount: c.amount,
-      escrow: reads[id * 3 + 1] as bigint,
+      escrow,
       beneficiary: c.beneficiary,
       payee: c.payee,
       expiry: Number(c.expiry),

@@ -58,7 +58,8 @@ export function BlastRadiusPanel({
   const [upstreamId, setUpstreamId] = useState("");
   const [kind, setKind] = useState<EventKind>(EventKind.Release);
   const [severity, setSeverity] = useState<Severity>(3);
-  const chosen = upstreamId || upstreams[0]?.id || "";
+  // An empty selection means "the first upstream in the list".
+  const chosen = (upstreamId === "" ? upstreams[0]?.id : upstreamId) ?? "";
 
   const { data, isLoading, error } = useReadContract({
     ...blast,
@@ -68,7 +69,7 @@ export function BlastRadiusPanel({
   });
 
   const steps = (data?.[0] ?? []) as readonly Step[];
-  const totalWei = (data?.[1] ?? 0n) as bigint;
+  const totalWei = (data?.[1] ?? 0n);
   const nameOfCommitment = (id: bigint) => {
     const c = ecosystem?.commitments[Number(id)];
     return c ? shortName(ecosystem?.projects.find((p) => p.id === c.projectId)?.name ?? "?") : "?";

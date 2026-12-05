@@ -59,7 +59,7 @@ export function Sidebar({ groups, footer }: { groups: readonly NavGroup[]; foote
         onMouseEnter={() => collapsed && setPeek(true)}
         onMouseLeave={() => setPeek(false)}
         onFocus={() => collapsed && setPeek(true)}
-        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setPeek(false)}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPeek(false)}
       >
         <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-5">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cyan text-bg shadow-sm">

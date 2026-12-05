@@ -31,7 +31,7 @@ export function CommitmentActions({ commitment: c, viewer }: { commitment: Commi
 
   if (c.status === Status.PendingApproval && viewer.canApproveSubscription(c)) {
     buttons.push(
-      <Button key="sub" size="sm" variant="primary" disabled={busy} onClick={() => send(`Approve subscription #${c.id}`, { ...engine, functionName: "approveSubscriber", args: [BigInt(c.id)] })}>
+      <Button key="sub" size="sm" variant="primary" disabled={busy} onClick={() => void send(`Approve subscription #${c.id}`, { ...engine, functionName: "approveSubscriber", args: [BigInt(c.id)] })}>
         <Check className="h-4 w-4" aria-hidden /> Approve subscription
       </Button>,
     );
@@ -59,10 +59,10 @@ export function CommitmentActions({ commitment: c, viewer }: { commitment: Commi
     if (viewer.canApprove(c)) {
       const own = viewer.isClaimant(c);
       buttons.push(
-        <Button key="approve" size="sm" variant="primary" disabled={busy || own} title={own ? "You cannot approve your own fix" : undefined} onClick={() => send(`Approve fix for #${c.id}`, { ...approval, functionName: "approve", args: [BigInt(c.id)] })}>
+        <Button key="approve" size="sm" variant="primary" disabled={busy || own} title={own ? "You cannot approve your own fix" : undefined} onClick={() => void send(`Approve fix for #${c.id}`, { ...approval, functionName: "approve", args: [BigInt(c.id)] })}>
           <Check className="h-4 w-4" aria-hidden /> Approve
         </Button>,
-        <Button key="reject" size="sm" variant="danger" disabled={busy} onClick={() => send(`Reject fix for #${c.id}`, { ...engine, functionName: "rejectFix", args: [BigInt(c.id)] })}>
+        <Button key="reject" size="sm" variant="danger" disabled={busy} onClick={() => void send(`Reject fix for #${c.id}`, { ...engine, functionName: "rejectFix", args: [BigInt(c.id)] })}>
           <X className="h-4 w-4" aria-hidden /> Reject
         </Button>,
       );
@@ -77,14 +77,14 @@ export function CommitmentActions({ commitment: c, viewer }: { commitment: Commi
 
   if (viewer.isFunder(c) && (c.status === Status.PendingApproval || c.status === Status.Open)) {
     buttons.push(
-      <Button key="cancel" size="sm" variant="ghost" disabled={busy} onClick={() => send(`Cancel #${c.id}`, { ...engine, functionName: "cancel", args: [BigInt(c.id)] })}>
+      <Button key="cancel" size="sm" variant="ghost" disabled={busy} onClick={() => void send(`Cancel #${c.id}`, { ...engine, functionName: "cancel", args: [BigInt(c.id)] })}>
         <Undo2 className="h-4 w-4" aria-hidden /> Cancel and refund
       </Button>,
     );
   }
   if (viewer.isFunder(c) && isLive(c.status) && expired) {
     buttons.push(
-      <Button key="refund" size="sm" variant="ghost" disabled={busy} onClick={() => send(`Refund #${c.id}`, { ...engine, functionName: "refund", args: [BigInt(c.id)] })}>
+      <Button key="refund" size="sm" variant="ghost" disabled={busy} onClick={() => void send(`Refund #${c.id}`, { ...engine, functionName: "refund", args: [BigInt(c.id)] })}>
         <Undo2 className="h-4 w-4" aria-hidden /> Refund after expiry
       </Button>,
     );

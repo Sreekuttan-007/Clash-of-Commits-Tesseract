@@ -1,5 +1,4 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, FlaskConical, GitBranch, ShieldCheck, Wallet, Zap } from "lucide-react";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useConnect } from "wagmi";
@@ -9,6 +8,8 @@ import { TYPED_ADDRESS_KEY } from "@/components/WalletMismatch";
 import { useAddressChain } from "@/hooks/useAddressChain";
 import { ADDRESS_HEX_LENGTH } from "@/lib/chainProgress";
 import { shortAddress } from "@/lib/format";
+import { useIdle } from "@/lib/idle";
+import { usePrefersReducedMotion } from "@/lib/motion";
 
 const BlockScene = lazy(() => import("./login/BlockScene"));
 
@@ -36,8 +37,10 @@ export function LoginPage() {
   const { demoMode, accounts } = useDeployment();
   const { connect, connectors, isPending } = useConnect();
   const dev = connectors.find((c) => c.id === "kascade-dev");
-  const reduced = useReducedMotion() ?? false;
+  const reduced = usePrefersReducedMotion();
   const webgl = useMemo(hasWebGL, []);
+  // The 3D scene is decoration: fetch it only once the sign-in form is up and the browser is idle.
+  const idle = useIdle();
   const total = useMemo(() => (window.innerWidth < 1024 ? 14 : 28), []);
 
   const chain = useAddressChain(total, reduced);
@@ -63,7 +66,7 @@ export function LoginPage() {
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Brand side: 60% of the screen. */}
       <section className="hero relative isolate flex flex-col justify-between overflow-hidden px-8 py-8 text-white sm:px-12 lg:w-3/5 lg:py-12" aria-label="About Kascade">
-        {webgl && (
+        {webgl && idle && (
           <div className="absolute inset-0 -z-10">
             <Suspense fallback={null}>
               <BlockScene linked={shown} total={total} pulseKey={pulseKey} reduced={reduced} />

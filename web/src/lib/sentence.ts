@@ -8,7 +8,7 @@ import {
   type Severity,
 } from "./domain";
 
-export interface SentenceParts {
+interface SentenceParts {
   trigger: TriggerKind;
   /** Display name of the upstream project, or `#id` of the commitment being followed. */
   sourceName: string;

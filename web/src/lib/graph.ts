@@ -10,9 +10,9 @@ import {
   shortName,
 } from "./domain";
 
-export const COLUMN_WIDTH = 330;
-export const LEVEL_HEIGHT = 240;
-export const CHIP_HEIGHT = 102;
+const COLUMN_WIDTH = 330;
+const LEVEL_HEIGHT = 240;
+const CHIP_HEIGHT = 102;
 
 export interface ProjectNodeData extends Record<string, unknown> {
   kind: "project";
@@ -201,7 +201,7 @@ export function buildGraph(
     const upstreamTrigger = c.trigger === TriggerKind.UpstreamEvent;
     edges.push({
       id: `fire:${c.id}`,
-      source: upstreamTrigger ? projectNodeId(c.source) : commitmentNodeId(c.parentId as number),
+      source: upstreamTrigger ? projectNodeId(c.source) : commitmentNodeId(c.parentId!),
       target: commitmentNodeId(c.id),
       type: "pulse",
       data: pulseFor(c.id),

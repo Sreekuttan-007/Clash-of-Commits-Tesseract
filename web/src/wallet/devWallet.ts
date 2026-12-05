@@ -8,7 +8,7 @@ import { getAddress, numberToHex, type Address, type EIP1193RequestFn } from "vi
  * directly (Anvil signs for any of its own accounts), so the demo needs no browser extension
  * and no private key in the browser. A real wallet such as MetaMask is offered next to it.
  */
-export interface DevWalletOptions {
+interface DevWalletOptions {
   rpcUrl: string;
   chainId: number;
   accounts: readonly Address[];
@@ -18,7 +18,9 @@ type Listener = (...args: unknown[]) => void;
 
 /** Lets UI outside React-Query reach the connector, e.g. the account switcher. */
 export const devWalletControl = {
-  select: (_address: Address): void => {},
+  select: (_address: Address): void => {
+    // replaced by the connector once it is set up
+  },
 };
 
 function createProvider(options: DevWalletOptions, initial: Address) {
@@ -74,9 +76,9 @@ function createProvider(options: DevWalletOptions, initial: Address) {
   };
 }
 
-export function devWalletConnector(options: DevWalletOptions) {
+function devWalletConnector(options: DevWalletOptions) {
   return createConnector((config) => {
-    const first = options.accounts[0] as Address;
+    const first = options.accounts[0]!;
     const provider = createProvider(options, first);
 
     devWalletControl.select = (address) => {
@@ -88,32 +90,28 @@ export function devWalletConnector(options: DevWalletOptions) {
       id: "kascade-dev",
       name: "Anvil dev wallet",
       type: "kascade-dev",
-      async setup() {},
-      async connect() {
+      setup: () => Promise.resolve(),
+      // The connector interface is async; this wallet answers from memory, so every method resolves at once.
+      connect() {
         setDevSignedIn(true);
-        return { accounts: [provider.active], chainId: options.chainId } as never;
+        return Promise.resolve({ accounts: [provider.active], chainId: options.chainId } as never);
       },
-      async disconnect() {
+      disconnect() {
         // Remember the sign-out, so a page reload does not quietly sign the demo wallet back in.
         setDevSignedIn(false);
+        return Promise.resolve();
       },
-      async getAccounts() {
-        return [provider.active];
-      },
-      async getChainId() {
-        return options.chainId;
-      },
-      async getProvider() {
-        return provider;
-      },
-      async isAuthorized() {
-        // Only reconnect a session the person started; never sign a first-time visitor in silently.
-        return isDevSignedIn();
-      },
+      getAccounts: () => Promise.resolve([provider.active]),
+      getChainId: () => Promise.resolve(options.chainId),
+      getProvider: () => Promise.resolve(provider),
+      // Only reconnect a session the person started; never sign a first-time visitor in silently.
+      isAuthorized: () => Promise.resolve(isDevSignedIn()),
       onAccountsChanged(accounts: string[]) {
         config.emitter.emit("change", { accounts: accounts.map((a) => getAddress(a)) });
       },
-      onChainChanged() {},
+      onChainChanged() {
+        // a single fixed chain: nothing to do
+      },
       onDisconnect() {
         config.emitter.emit("disconnect");
       },

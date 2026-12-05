@@ -2,7 +2,6 @@ import "@rainbow-me/rainbowkit/styles.css";
 import "./index.css";
 import { RainbowKitProvider, darkTheme, lightTheme } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { MotionConfig } from "framer-motion";
 import { StrictMode, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { WagmiProvider } from "wagmi";
@@ -67,12 +66,10 @@ function Gate() {
   );
 }
 
-createRoot(document.getElementById("root") as HTMLElement).render(
+createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <MotionConfig reducedMotion="user">
-      <QueryClientProvider client={queryClient}>
-        <Gate />
-      </QueryClientProvider>
-    </MotionConfig>
+    <QueryClientProvider client={queryClient}>
+      <Gate />
+    </QueryClientProvider>
   </StrictMode>,
 );

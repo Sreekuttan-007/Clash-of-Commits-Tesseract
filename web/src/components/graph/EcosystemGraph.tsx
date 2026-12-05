@@ -1,5 +1,4 @@
 import { Background, Controls, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, type Edge, type Node, type NodeChange } from "@xyflow/react";
-import { useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MousePointerClick } from "lucide-react";
 import type { PlayerState } from "@/hooks/cascadePlayer";
@@ -11,6 +10,7 @@ import { CascadeOverlay } from "./CascadeOverlay";
 import { NodeExplainer } from "./NodeExplainer";
 import { CommitmentNode, ProjectNode } from "./nodes";
 import { PulseEdge } from "./PulseEdge";
+import { usePrefersReducedMotion } from "@/lib/motion";
 
 const nodeTypes = { project: ProjectNode, commitment: CommitmentNode };
 const edgeTypes = { pulse: PulseEdge };
@@ -33,7 +33,7 @@ export function EcosystemGraph({
   onReplay?: () => void;
   onDismissCascade?: () => void;
 }) {
-  const reduced = useReducedMotion() ?? false;
+  const reduced = usePrefersReducedMotion();
   // A click sends a dependency signal out from the node; a playing cascade takes precedence.
   const [ripple, setRipple] = useState<SignalRipple | null>(null);
   const { nodes, edges } = useMemo(() => {

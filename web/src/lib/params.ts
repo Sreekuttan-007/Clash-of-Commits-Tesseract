@@ -38,7 +38,7 @@ export interface BuilderForm {
   expiryDate: string;
 }
 
-export type BuildResult = { ok: true; params: CreateParams; value: bigint } | { ok: false; problem: string };
+type BuildResult = { ok: true; params: CreateParams; value: bigint } | { ok: false; problem: string };
 
 const ZERO_BYTES32: Hex = `0x${"00".repeat(32)}`;
 
@@ -90,7 +90,7 @@ export function buildCreateParams(
     beneficiary = getAddress(payeeProject.maintainers[0]);
   }
 
-  const common = { projectId: owner.id as Hex, action: form.action, payee, beneficiary, hook: ZERO_ADDRESS, expiry, reward: reward ?? 0n };
+  const common = { projectId: owner.id, action: form.action, payee, beneficiary, hook: ZERO_ADDRESS, expiry, reward: reward ?? 0n };
 
   if (form.trigger === TriggerKind.CommitmentExecuted) {
     if (form.parentId === "") return { ok: false, problem: "Choose the commitment to follow." };
@@ -116,7 +116,7 @@ export function buildCreateParams(
     params: {
       ...common,
       trigger: TriggerKind.UpstreamEvent,
-      source: upstream.id as Hex,
+      source: upstream.id,
       condition: conditionAddress,
       config: encodeAbiParameters([{ type: "uint8" }, { type: "uint8" }], [form.eventKind, form.minSeverity]),
     },

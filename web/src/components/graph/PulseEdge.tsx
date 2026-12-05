@@ -1,9 +1,9 @@
 import { BaseEdge, getSmoothStepPath, type EdgeProps } from "@xyflow/react";
-import { useReducedMotion } from "framer-motion";
 import { useEffect, useRef } from "react";
 import type { PulseEdgeData } from "@/lib/graph";
+import { usePrefersReducedMotion } from "@/lib/motion";
 
-export interface EdgeParticles {
+interface EdgeParticles {
   /** Changes on every playback, so the particles run again. */
   key: number;
   delayMs: number;
@@ -28,7 +28,7 @@ const STAGGER_S = 0.14;
 export function PulseEdge(props: EdgeProps) {
   const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, label, labelStyle, labelBgStyle } = props;
   const data = (props.data ?? {}) as PulseEdgeData & { particles?: EdgeParticles };
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
   const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 14 });
   const p = data.particles;
   const pulsing = data.pulseKey !== undefined;

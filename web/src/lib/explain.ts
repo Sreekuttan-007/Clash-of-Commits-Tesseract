@@ -1,6 +1,7 @@
 import { ACTION_LABEL, SEVERITY_LABEL, Status, TriggerKind, type Ecosystem } from "./domain";
 import { formatEth } from "./format";
 import { parseNodeId } from "./graph";
+import { ExplainResponseSchema } from "./schemas";
 
 /** Names come from a public registry; cap them so one cannot flood the model's input. */
 const MAX_NAME = 60;
@@ -52,7 +53,11 @@ export async function fetchExplanation(relayerUrl: string, facts: string, signal
       signal,
     });
     if (!response.ok) return undefined;
-    return ((await response.json()) as { text?: string }).text || undefined;
+    const parsed = ExplainResponseSchema.safeParse(await response.json());
+    if (!parsed.success) return undefined;
+    const { text } = parsed.data;
+    // An empty answer is as good as none: the caller falls back to the plain facts.
+    return text?.trim() === "" ? undefined : text;
   } catch {
     return undefined;
   }

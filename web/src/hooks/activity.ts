@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { parseEventLogs, type Address, type Hex, type Log, type PublicClient } from "viem";
 import { usePublicClient, useWatchContractEvent } from "wagmi";
 import {

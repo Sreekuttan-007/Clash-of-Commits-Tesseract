@@ -1,7 +1,8 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { Coins, GitBranch } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
-import { STATUS_META, StatusBadge } from "@/components/status";
+import { StatusBadge } from "@/components/status";
+import { STATUS_META } from "@/components/statusMeta";
 import { ACTION_LABEL, shortName } from "@/lib/domain";
 import { formatEth } from "@/lib/format";
 import type { CascadeKind } from "@/lib/cascade";

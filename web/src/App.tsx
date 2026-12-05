@@ -1,7 +1,7 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Activity as ActivityIcon, GitBranch, Hammer, ListChecks, LogOut } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useAccount, useDisconnect } from "wagmi";
 import { AccountSwitcher } from "@/components/AccountSwitcher";
 import { ActivityFeed } from "@/components/ActivityFeed";
@@ -17,13 +17,13 @@ import { Sidebar, type NavGroup } from "@/components/Sidebar";
 import { StatsStrip } from "@/components/StatsStrip";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TxToasts } from "@/components/TxToasts";
+import { WalletMismatch } from "@/components/WalletMismatch";
 import { EcosystemGraph } from "@/components/graph/EcosystemGraph";
 import { Card, CardContent } from "@/components/ui/card";
-import { recentFires, useActivity, useLiveRefresh } from "@/hooks/activity";
+import { useActivity, useLiveRefresh } from "@/hooks/activity";
+import { useLiveCascade } from "@/hooks/useLiveCascade";
+import { useRecentPulses } from "@/hooks/useRecentPulses";
 import { useCascadePlayer } from "@/hooks/cascadePlayer";
-import { cascadeFromActivity, cascadeSignature } from "@/lib/cascade";
-import { shortAddress } from "@/lib/format";
-import { TYPED_ADDRESS_KEY } from "@/components/LoginPage";
 import { useContracts, useDeployment } from "@/hooks/deployment";
 import { useEcosystem } from "@/hooks/ecosystem";
 import { useTx } from "@/hooks/tx";
@@ -53,24 +53,7 @@ const NO_IDS: ReadonlySet<never> = new Set();
 
 export function App() {
   const deployment = useDeployment();
-  const { isConnected, status, address } = useAccount();
-  // If the person typed an address on the sign-in page and then connected another wallet, say so.
-  const [typedAddress, setTypedAddress] = useState<string | null>(() => {
-    try {
-      return sessionStorage.getItem(TYPED_ADDRESS_KEY);
-    } catch {
-      return null;
-    }
-  });
-  const mismatch = isConnected && address && typedAddress && typedAddress.toLowerCase() !== address.toLowerCase();
-  const dismissMismatch = () => {
-    try {
-      sessionStorage.removeItem(TYPED_ADDRESS_KEY);
-    } catch {
-      // nothing stored
-    }
-    setTypedAddress(null);
-  };
+  const { isConnected, status } = useAccount();
   const { disconnect } = useDisconnect();
   const ecosystem = useEcosystem();
   const activity = useActivity();
@@ -92,30 +75,11 @@ export function App() {
   });
   const [builderBusy, setBuilderBusy] = useState(false);
 
-  // Re-evaluate the pulse window once a second so finished pulses clear.
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 1_000);
-    return () => clearInterval(id);
-  }, []);
-  const pulses = recentFires(activity.data);
+  const pulses = useRecentPulses(activity.data);
 
   // Cascades: a live one plays by itself when its events arrive; the preview plays on request.
   const player = useCascadePlayer();
-  const playedTx = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!ecosystem.data) return;
-    // Events of one cascade can arrive in several batches; wait until they settle.
-    const id = setTimeout(() => {
-      const live = cascadeFromActivity(activity.data, ecosystem.data!);
-      // Plays again in full if later events of the same transaction arrive in another batch.
-      if (live?.txHash && cascadeSignature(live) !== playedTx.current) {
-        playedTx.current = cascadeSignature(live);
-        player.play(live);
-      }
-    }, 700);
-    return () => clearTimeout(id);
-  }, [activity.data, ecosystem.data, player.play]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveCascade(activity.data, ecosystem.data, player.play);
 
   const selection: GraphSelection = useMemo(
     () => ({ node: selected, affectedCommitments: affected.commitments, affectedProjects: affected.projects }),
@@ -193,17 +157,7 @@ export function App() {
           ))}
         </Tabs.List>
 
-        {mismatch && (
-          <div role="status" className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-xl border border-amber/40 bg-amber/10 px-4 py-2.5 text-sm sm:mx-8">
-            <span>
-              Connected with <strong className="font-mono">{shortAddress(address)}</strong>, not the address you typed (
-              <span className="font-mono">{shortAddress(typedAddress as `0x${string}`)}</span>). Kascade uses the connected wallet.
-            </span>
-            <button type="button" onClick={dismissMismatch} className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg">
-              Dismiss
-            </button>
-          </div>
-        )}
+        <WalletMismatch />
 
         <main id="main" className="grid flex-1 gap-6 px-5 py-6 sm:px-8 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-6">

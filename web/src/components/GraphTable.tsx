@@ -1,6 +1,6 @@
 import { ACTION_LABEL, type Ecosystem, shortName } from "@/lib/domain";
 import { formatEth } from "@/lib/format";
-import { STATUS_META } from "@/components/status";
+import { STATUS_META } from "@/components/statusMeta";
 
 /**
  * The graph as a table, kept in sync because it reads the same data. Screen reader and

@@ -2,16 +2,15 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, FlaskConical, GitBranch, ShieldCheck, Wallet, Zap } from "lucide-react";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
-import { isAddress } from "viem";
 import { useConnect } from "wagmi";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useDeployment } from "@/hooks/deployment";
-import { ADDRESS_HEX_LENGTH, addressProgress, isPasteJump, linkedBlocks } from "@/lib/chainProgress";
+import { TYPED_ADDRESS_KEY } from "@/components/WalletMismatch";
+import { useAddressChain } from "@/hooks/useAddressChain";
+import { ADDRESS_HEX_LENGTH } from "@/lib/chainProgress";
 import { shortAddress } from "@/lib/format";
 
 const BlockScene = lazy(() => import("./login/BlockScene"));
-const PASTE_STEP_MS = 50;
-const PULSE_MS = 900;
 
 function hasWebGL(): boolean {
   try {
@@ -25,8 +24,6 @@ function hasWebGL(): boolean {
   }
 }
 
-/** Remembered for this tab, so the app can warn if a different wallet connects. */
-export const TYPED_ADDRESS_KEY = "kascade:typed-address";
 
 const POINTS = [
   { icon: GitBranch, text: "Funding that follows your dependency graph" },
@@ -43,54 +40,9 @@ export function LoginPage() {
   const webgl = useMemo(hasWebGL, []);
   const total = useMemo(() => (window.innerWidth < 1024 ? 14 : 28), []);
 
-  const [address, setAddress] = useState("");
-  const [touched, setTouched] = useState(false);
-  const [fast, setFast] = useState(false);
-  const [shown, setShown] = useState(0);
-  const [pulseKey, setPulseKey] = useState<number | null>(null);
-  const [ready, setReady] = useState(false);
+  const chain = useAddressChain(total, reduced);
+  const { address, valid, shown, pulseKey, ready, hex, showError } = chain;
   const [demoPending, setDemoPending] = useState(false);
-
-  const progress = addressProgress(address);
-  const desired = linkedBlocks(progress, total);
-  const valid = isAddress(address.trim());
-  const complete = valid && shown === total;
-
-  // Typing moves the chain at once (each block eases itself); a paste links one block every 50ms,
-  // so the whole assembly stays visible but fast.
-  useEffect(() => {
-    if (!fast || reduced) {
-      setShown(desired);
-      return;
-    }
-    // Driven by elapsed time, so a slow frame never stretches the whole sequence.
-    const from = shown;
-    const started = performance.now();
-    const id = setInterval(() => {
-      const steps = Math.floor((performance.now() - started) / PASTE_STEP_MS);
-      const next = from + Math.sign(desired - from) * Math.min(steps, Math.abs(desired - from));
-      setShown(next);
-      if (next === desired) {
-        clearInterval(id);
-        setFast(false);
-      }
-    }, PASTE_STEP_MS / 2);
-    return () => clearInterval(id);
-    // `shown` is read once as the starting point; re-running on each step would restart the clock.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fast, reduced, desired]);
-
-  // Once linked, a light pulse runs along the chain; entry unlocks when it has finished.
-  useEffect(() => {
-    if (!complete) {
-      setPulseKey(null);
-      setReady(false);
-      return;
-    }
-    setPulseKey(Date.now());
-    const id = setTimeout(() => setReady(true), reduced ? 0 : PULSE_MS);
-    return () => clearTimeout(id);
-  }, [complete, reduced]);
 
   // The demo wallet plays the same assembly with its address, then signs in.
   useEffect(() => {
@@ -103,13 +55,9 @@ export function LoginPage() {
   const startDemo = () => {
     const demo = accounts[0]?.address;
     if (!demo) return connect({ connector: dev! });
-    setFast(true);
-    setAddress(demo);
+    chain.fill(demo);
     setDemoPending(true);
   };
-
-  const hex = Math.round(progress * ADDRESS_HEX_LENGTH);
-  const showError = touched && address.trim() !== "" && !valid;
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
@@ -177,13 +125,9 @@ export function LoginPage() {
               <input
                 id="wallet-address"
                 value={address}
-                onChange={(e) => {
-                  if (isPasteJump(address, e.target.value)) setFast(true);
-                  setAddress(e.target.value);
-                  if (e.target.value.trim().length >= 42) setTouched(true);
-                }}
-                onPaste={() => setFast(true)}
-                onBlur={() => setTouched(true)}
+                onChange={(e) => chain.type(e.target.value)}
+                onPaste={chain.paste}
+                onBlur={chain.blur}
                 placeholder="0x…"
                 spellCheck={false}
                 autoComplete="off"

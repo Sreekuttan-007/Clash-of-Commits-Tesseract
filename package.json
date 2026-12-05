@@ -20,6 +20,7 @@
     "test:e2e": "node scripts/e2e.mjs",
     "demo:play": "node scripts/demo-play.mjs",
     "typecheck": "npm run typecheck --prefix relayer && npm run typecheck --prefix web",
+    "lint": "npm run lint --prefix relayer && npm run lint --prefix web",
     "fmt:check": "forge fmt --check --root contracts",
     "reconcile": "npm run reconcile --prefix relayer --"
   },

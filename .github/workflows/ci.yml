@@ -73,6 +73,8 @@ jobs:
       - run: npm run lint --prefix web
       - run: npm test --prefix web
       - run: npm run build --prefix web
+      - name: First-load JavaScript budget
+        run: node scripts/check-bundle.mjs
 
   scenario:
     name: Scenario (8 steps against a live chain)

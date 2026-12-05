@@ -10,3 +10,6 @@ web/dist/
 *.log
 web/test-results/
 web/playwright-report/
+
+# Test coverage reports
+coverage/

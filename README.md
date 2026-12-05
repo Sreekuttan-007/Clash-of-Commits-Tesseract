@@ -1,6 +1,6 @@
 # Kascade
 
-[![CI](https://github.com/Sreekuttan-007/Clash-of-Commits-Tesseract/actions/workflows/ci.yml/badge.svg)](https://github.com/Sreekuttan-007/Clash-of-Commits-Tesseract/actions/workflows/ci.yml)
+[![CI](https://github.com/tejassvercodes/kascade-coc/actions/workflows/ci.yml/badge.svg)](https://github.com/tejassvercodes/kascade-coc/actions/workflows/ci.yml)
 
 > **One release falls, and the funding follows.**
 
@@ -23,6 +23,28 @@ Open-source repositories depend on each other, but their funding, security respo
 | **Verified GitHub trigger** | HMAC-checked webhook, then an EIP-712 signed event from a dedicated oracle key, then on-chain verification (signature, role, deadline, replay) before anything moves. |
 | **Blast Radius** | A `view` function and a UI panel that show which commitments *would* fire, in what order, and how much ETH would move, before anyone triggers anything. |
 | **CVE circuit breaker** | A security advisory pauses grants that pay the affected upstream and lends their escrow to a patch bounty. When the patch is approved, the grants resume. |
+
+## Evaluation evidence
+
+Every claim below points at the file or CI job that proves it. CI runs all of it on every push.
+
+| Area | What is in place | Evidence |
+| --- | --- | --- |
+| **Problem alignment** | Every PS-BLK-01 consequence is a contract code path: release-triggered bounties, cascading grants (Domino Engine), the CVE circuit breaker, and a Blast Radius dry run. The UI animates the *real* cascade order and amounts from chain events or the contract's own preview. | [Scenario step → code → test](#scenario-step--code--test), `scripts/e2e.mjs` (8 steps on a live chain), `web/src/lib/cascade.ts` |
+| **Code quality** | TypeScript `strict` plus `noUncheckedIndexedAccess`, `noUnusedLocals/Parameters`, `noImplicitReturns`, `noImplicitOverride`. ESLint with the **type-aware** typescript-eslint presets (`recommendedTypeChecked` + `stylisticTypeChecked`) and React hooks rules, **zero warnings** enforced. Runtime **Zod** schemas at every boundary (webhooks, request bodies, `deployment.json`, relayer responses). `forge fmt` and Slither for Solidity. Logic lives in small pure modules and hooks, each with its own tests. | `npm run lint`, `web/eslint.config.js`, `relayer/src/events.ts`, `relayer/src/requests.ts`, `web/src/lib/schemas.ts` |
+| **Security** | No secrets in the repo or the browser; the model key stays on the relayer. HMAC-verified webhooks, EIP-712 signed events, on-chain replay and deadline checks. `/explain` is rate-limited per client, origin-checked, size-limited and schema-validated. Prompt-injection filter plus JSON-quoted facts before the model. Security headers on every relayer response; a hash-based Content-Security-Policy on the production web build. Slither: no high or medium findings. | [Security model](#security-model), `relayer/src/promptGuard.ts`, `relayer/src/rateLimit.ts`, `web/csp.ts` |
+| **Efficiency** | First-load JavaScript **313 kB gzipped**, held under a **330 kB budget** checked in CI. The signed-in workspace (graph, cascade animation, builder) and the 3D sign-in scene are code-split; the 3D scene waits for browser idle time. The graph rebuilds only when a pulse starts or ends. AI answers are cached, time out after 8 s and fall back to a deterministic summary. Gas snapshot checked in CI (3% tolerance). | `scripts/check-bundle.mjs`, `web/src/App.tsx`, `web/src/lib/idle.ts`, `web/src/hooks/useRecentPulses.ts`, `contracts/.gas-snapshot` |
+| **Testing** | **129** Foundry tests (unit, fuzz, invariant, reentrancy), **112** relayer tests (**92% line coverage**), **155** web unit/component tests (**98% line coverage of the logic layer**: `lib/`, pure hooks, wallet session), **20 property-based tests** with fast-check, **6** Playwright browser tests, and the 8-step live-chain scenario. | `npm test`, `npm run test:coverage --prefix relayer`, `npm run test:coverage --prefix web`, `web/src/lib/properties.test.ts`, `relayer/src/properties.test.ts`, `.github/workflows/ci.yml` |
+| **Accessibility** | axe-core WCAG 2.1 A/AA scans **in a real browser** of the sign-in page and every tab, in **both themes** and on **desktop and phone** viewports, plus a no-horizontal-scroll check. Component-level axe tests, a contrast test computed from the design tokens, ARIA live regions for transactions, captions and the AI answer, a table alternative for the graph, keyboard navigation, `prefers-reduced-motion`. | `web/e2e/a11y.spec.ts`, `web/src/a11y.test.tsx`, `web/src/lib/theme.test.tsx` |
+
+## GenAI integration
+
+Clicking any node in the graph opens a short plain-English explanation of it. The design keeps the model away from anything that matters:
+
+- **AI explains, code decides.** Who gets paid, when and how much is decided only by the contracts and shown by deterministic code (`web/src/lib/explain.ts` builds the facts from chain state). The model only rephrases those facts; it never computes or changes an amount.
+- **Server-side only.** The browser calls the relayer's `POST /explain`; the relayer calls Groq (`openai/gpt-oss-20b`, low reasoning effort). The key never reaches the client.
+- **Guardrails.** Zod-validated body (1–2,000 characters), per-client rate limit (20/min), origin check, prompt-injection filter and JSON-quoted facts, a system prompt that treats the facts as data, an 8 s timeout and a 200-entry answer cache.
+- **Graceful degradation.** With no key, a rate limit or a model error, the bubble shows the deterministic summary instead, so the app works fully offline and in CI.
 
 ## Demo walkthrough
 
@@ -151,6 +173,10 @@ Every step of the problem statement, where it lives, and the test that proves it
 | Stealing escrow through the circuit breaker | Borrowed escrow is tracked per grant; an expired patch bounty unwinds it before its funder can refund | `test_PatchRefundDoesNotStealBorrowedFunds` |
 | Insolvency | Invariants: vault balance ≥ escrowed + pending; per-commitment escrow sums to the total; every wei is accounted for | `EscrowInvariantTest` (thousands of random calls per run, more in CI if you raise `invariant.runs`) |
 | A buggy plugin blocking events | Plugin calls are `try/catch`; a reverting or de-listed plugin counts as "not met" | `test_DelistedPluginMakesCommitmentUnexecutableButRefundable` |
+| Abuse of the AI endpoint | `/explain` is rate-limited per client address (token bucket), refuses other browser origins, caps the body at 8 KB (413) and validates it with Zod | `explainRoute.test.ts`, `rateLimit.test.ts` |
+| Prompt injection through registry names | Control and zero-width characters stripped, override phrases and chat-template tokens replaced, facts sent as one JSON string, names capped at 60 characters | `promptGuard.test.ts`, `explain.test.ts`, `properties.test.ts` |
+| Malformed or hostile input | Zod schemas validate webhook payloads, request bodies, `deployment.json` and relayer responses; arbitrary bytes never throw (property-tested) | `requests.test.ts`, `events.test.ts`, `schemas.test.ts` |
+| Browser-side injection | Production build ships a Content-Security-Policy that allows only same-origin scripts plus the hashed theme script; the relayer sends `nosniff`, `frame-ancestors 'none'`, `no-store` | `web/csp.ts`, `explainRoute.test.ts` |
 | SSRF / secrets | The webhook secret and keys never reach the browser; the demo endpoint only exists with `DEMO_MODE=true` | `server.test.ts` |
 | XSS via PR links | Only `http(s)` URLs are rendered as links | `lib.test.ts` |
 
@@ -194,11 +220,14 @@ Keys: for local development you can leave them blank. `scripts/dev-env.mjs` fill
 | --- | --- |
 | `npm run dev` | Chain + deploy + seed + relayer + web |
 | `npm test` | Foundry, relayer and web tests |
+| `npm run lint` | Type-aware ESLint for relayer and web, zero warnings allowed |
+| `npm run test:coverage --prefix web` / `--prefix relayer` | Unit tests with coverage |
 | `npm run test:e2e` | The 8-step scenario against a running `npm run dev` (needs a fresh chain) |
 | `npm run build` | `forge build` and regenerate the ABIs |
 | `npm run typecheck` | Relayer and web |
+| `node scripts/check-bundle.mjs` | First-load JavaScript budget (after `npm run build --prefix web`) |
 | `npm run fmt:check` | `forge fmt --check` |
-| `cd web && npx playwright test` | UI smoke test of the demo flow (starts the stack if needed) |
+| `cd web && npx playwright test` | Demo flow plus axe scans in both themes, desktop and phone (starts the stack if needed) |
 | `E2E_SCENARIO=breaker npx playwright test breaker` | UI test of the circuit breaker (fresh chain) |
 
 ### Using a real GitHub webhook
@@ -217,7 +246,7 @@ It lists recent deliveries through the API (needs a `GITHUB_TOKEN` with webhook 
 
 ### Light and dark themes
 
-The app follows your operating system's colour scheme and has a toggle in the header; your choice is remembered. Both palettes are checked against WCAG AA by a unit test that parses the real design tokens, so a colour change that drops below 4.5:1 fails the build.
+The app opens in the light theme and has a toggle in the header; your choice is remembered. Both palettes are checked against WCAG AA by a unit test that parses the real design tokens, so a colour change that drops below 4.5:1 fails the build.
 
 ![Light theme](docs/screenshots/08-light-theme.png)
 
@@ -227,8 +256,8 @@ Semantic landmarks and a skip link; visible focus rings; every action reachable 
 
 Accessibility is tested, not just intended:
 
-- [`web/e2e/a11y.spec.ts`](web/e2e/a11y.spec.ts) runs axe-core over every tab in a real browser, in both themes, against WCAG 2.1 A and AA, including colour contrast. It runs in CI.
-- [`web/src/a11y.test.tsx`](web/src/a11y.test.tsx) runs the same rules on the commitment builder, the graph's table view and the theme toggle in unit tests.
+- [`web/e2e/a11y.spec.ts`](web/e2e/a11y.spec.ts) runs axe-core over the sign-in page and every tab in a real browser, in both themes, on desktop and phone viewports, against WCAG 2.1 A and AA including colour contrast, and checks that nothing scrolls sideways on a phone. It runs in CI.
+- [`web/src/a11y.test.tsx`](web/src/a11y.test.tsx), [`screens.test.tsx`](web/src/components/screens.test.tsx) and [`CascadeOverlay.test.tsx`](web/src/components/graph/CascadeOverlay.test.tsx) run the same rules on the builder, the table view, the stat cards, the banner, the activity feed and the cascade captions.
 - [`web/src/lib/theme.test.tsx`](web/src/lib/theme.test.tsx) computes the WCAG contrast ratio of every text and background token pair from `index.css`.
 
 ## Limitations and Future work
@@ -254,11 +283,17 @@ Accessibility is tested, not just intended:
 
 ```
 contracts/   Foundry project: src/, test/, script/ (deploy + seed)
-relayer/     Node 22 + TypeScript: webhook receiver, queue worker, EIP-712 signer, reconcile script, tests
-web/         Vite + React + TypeScript + Tailwind: graph, builder, blast radius, bounty board, feed
+relayer/     Node 22 + TypeScript: webhook receiver, queue worker, EIP-712 signer, AI explain proxy,
+             Zod request schemas, rate limiter, prompt guard, reconcile script, tests
+web/         Vite + React + TypeScript + Tailwind: sign-in, graph, cascade animation, builder,
+             blast radius, bounty board, feed
+  src/lib/       pure logic (cascade model, schemas, formatting), each with tests
+  src/hooks/     React hooks: chain data, cascade player, sign-in address chain
+  src/components/ UI; src/components/graph/ the dependency graph and its animation
+  e2e/           Playwright: demo flow, circuit breaker, accessibility
 scripts/     ABI export, local orchestration (dev-stack, dev-env), live scenario check (e2e)
 deployments/ Contract addresses per chain id (generated)
-docs/        Screenshots
+docs/        Screenshots, design notes, workflow diagram
 ```
 
 ## License

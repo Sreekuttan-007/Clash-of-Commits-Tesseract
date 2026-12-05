@@ -36,6 +36,10 @@ const ROUNDED = new RoundedBoxGeometry(0.3, 0.3, 0.3, 3, 0.06);
 
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
+/** One frame of a block's progress toward its target; reduced motion jumps straight there. */
+const blendToward = (was: number | undefined, target: number, step: number, reduced: boolean) =>
+  reduced ? target : (was ?? 0) + (target - (was ?? 0)) * step;
+
 /** Blocks ease toward their target at this rate (about 400 ms to settle); long frames are capped. */
 const SETTLE_RATE = 9;
 const MAX_FRAME_SECONDS = 0.1;
@@ -74,11 +78,13 @@ function updateBlocks(
   const { time, step, glow } = frame;
   const { linked, total, reduced, layout, blend, current, dummy, colour } = ctx;
   for (let i = 0; i < total; i++) {
-    const target = i < linked ? 1 : 0;
-    const b = reduced ? target : blend[i]! + (target - blend[i]!) * step;
+    const s = layout.scatter[i];
+    const at = current[i];
+    const slot = layout.chain[i];
+    if (!s || !at || !slot) continue;
+    const b = blendToward(blend[i], i < linked ? 1 : 0, step, reduced);
     blend[i] = b;
     const k = easeOutCubic(b);
-    const s = layout.scatter[i]!;
     const float = reduced ? 0 : 1 - k;
 
     scratch.offset.set(
@@ -86,8 +92,8 @@ function updateBlocks(
       Math.cos(time * FLOAT.speedY + s.phase) * FLOAT.y * float,
       0,
     );
-    current[i]!.copy(s.position).add(scratch.offset).lerp(layout.chain[i]!, k);
-    dummy.position.copy(current[i]!);
+    at.copy(s.position).add(scratch.offset).lerp(slot, k);
+    dummy.position.copy(at);
     dummy.rotation.set(
       (s.rotation.x + time * s.spin * float) * (1 - k),
       (s.rotation.y + time * s.spin * float) * (1 - k) + k * Math.PI * 0.25,
@@ -106,9 +112,11 @@ function updateBlocks(
 /** Draws each link from block i toward block i+1 once both have arrived. */
 function updateLinks(positions: Float32Array, blend: Float32Array, current: THREE.Vector3[], total: number): void {
   for (let i = 0; i < total - 1; i++) {
-    const draw = Math.min(1, Math.max(0, (Math.min(blend[i]!, blend[i + 1]!) - LINK_START) / LINK_SPAN));
-    const a = current[i]!;
-    const end = scratch.end.copy(a).lerp(current[i + 1]!, draw);
+    const a = current[i];
+    const b = current[i + 1];
+    if (!a || !b) continue;
+    const draw = Math.min(1, Math.max(0, (Math.min(blend[i] ?? 0, blend[i + 1] ?? 0) - LINK_START) / LINK_SPAN));
+    const end = scratch.end.copy(a).lerp(b, draw);
     const o = i * 6;
     positions[o] = a.x;
     positions[o + 1] = a.y;
@@ -125,7 +133,9 @@ function updatePulse(orb: THREE.Mesh, progress: number, current: THREE.Vector3[]
   if (!orb.visible) return;
   const along = progress * (current.length - 1);
   const i = Math.min(Math.floor(along), current.length - 2);
-  orb.position.copy(current[i]!).lerp(current[i + 1]!, along - i);
+  const from = current[i];
+  const to = current[i + 1];
+  if (from && to) orb.position.copy(from).lerp(to, along - i);
 }
 
 /** A fixed seed, so the scattered blocks land in the same places on every visit. */

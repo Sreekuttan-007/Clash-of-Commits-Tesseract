@@ -115,6 +115,13 @@ describe("buildGraph", () => {
     expect(edge?.data).toEqual({ pulseKey: 123, delayMs: 900 });
   });
 
+  it("draws a cascade commitment with no recorded parent from its source project", () => {
+    const orphan = { ...ecosystem.commitments[1]!, parentId: null };
+    const eco = { ...ecosystem, commitments: [orphan] };
+    const { edges } = buildGraph(eco, empty, []);
+    expect(edges.find((e) => e.id === `fire:${orphan.id}`)?.source).toBe(`p:${orphan.source}`);
+  });
+
   it("marks nodes the blast radius preview touches", () => {
     const { nodes } = buildGraph(
       ecosystem,

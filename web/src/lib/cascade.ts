@@ -62,19 +62,22 @@ function finish(
   mode: Cascade["mode"],
 ): Cascade | null {
   const byId = new Map(eco.commitments.map((c) => [c.id, c]));
-  const known = drafts.filter((d) => byId.has(d.commitmentId));
-  if (known.length === 0) return null;
-  const inCascade = new Set(known.map((d) => d.commitmentId));
+  const known = drafts.flatMap((draft) => {
+    const commitment = byId.get(draft.commitmentId);
+    return commitment ? [{ draft, commitment }] : [];
+  });
+  const [first] = known;
+  if (!first) return null;
+  const inCascade = new Set(known.map(({ draft }) => draft.commitmentId));
 
-  const steps = known.map((d): CascadeStep => {
-    const c = byId.get(d.commitmentId)!;
+  const steps = known.map(({ draft, commitment: c }): CascadeStep => {
     const parent = c.trigger === TriggerKind.CommitmentExecuted ? c.parentId : null;
-    return { ...d, projectId: c.projectId, parentId: parent !== null && inCascade.has(parent) ? parent : null };
+    return { ...draft, projectId: c.projectId, parentId: parent !== null && inCascade.has(parent) ? parent : null };
   });
 
   // The upstream of the first directly-triggered commitment is where the cascade starts.
-  const root = steps.map((s) => byId.get(s.commitmentId)!).find((c) => c.trigger === TriggerKind.UpstreamEvent);
-  const source = sourceProjectId ?? root?.source ?? steps[0]!.projectId;
+  const root = known.find(({ commitment }) => commitment.trigger === TriggerKind.UpstreamEvent)?.commitment;
+  const source = sourceProjectId ?? root?.source ?? first.commitment.projectId;
   const totalWei = steps.filter((s) => s.kind === "paid").reduce((sum, s) => sum + s.amountWei, 0n);
   return { sourceProjectId: source, steps, totalWei, mode };
 }
@@ -123,7 +126,7 @@ export function cascadeFromActivity(
     const id = Number(e.args.id);
     if (e.args.depth !== undefined) depth = Number(e.args.depth); // events without a depth inherit the last one
     const amount = e.args.amount !== undefined ? BigInt(e.args.amount as bigint) : (byId.get(id)?.amount ?? 0n);
-    return { commitmentId: id, depth, kind: EVENT_KIND[e.name]!, amountWei: amount };
+    return { commitmentId: id, depth, kind: EVENT_KIND[e.name] ?? "skipped", amountWei: amount };
   });
   const cascade = finish(drafts, eco, undefined, "live");
   return cascade && { ...cascade, txHash: latest.txHash };

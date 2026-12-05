@@ -130,7 +130,10 @@ function useDemoSignIn(chain: ReturnType<typeof useAddressChain>) {
   }, [chain.ready, demoPending, dev, connect]);
   const start = () => {
     const demo = accounts[0]?.address;
-    if (!demo) return connect({ connector: dev! });
+    if (!demo) {
+      if (dev) connect({ connector: dev });
+      return;
+    }
     chain.fill(demo);
     setDemoPending(true);
   };

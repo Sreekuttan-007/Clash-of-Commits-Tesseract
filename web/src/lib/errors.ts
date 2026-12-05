@@ -56,7 +56,7 @@ export function explainError(error: unknown): string {
       return messageFor(reverted.data.errorName);
     }
     const rejected = error.walk((e) => (e as { name?: string }).name === "UserRejectedRequestError");
-    if (rejected) return MESSAGES.UserRejectedRequestError!;
+    if (rejected) return messageFor("UserRejectedRequestError");
     return error.shortMessage;
   }
   return error instanceof Error ? error.message : "Something went wrong.";

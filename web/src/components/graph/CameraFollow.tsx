@@ -13,7 +13,7 @@ const FRAME_PADDING = 0.08;
 function levelsOf({ cascade, schedule }: PlayerState): Map<number, Set<string>> {
   const levels = new Map<number, Set<string>>();
   cascade.steps.forEach((s, i) => {
-    const at = schedule.startMs[i]!;
+    const at = schedule.startMs[i] ?? 0;
     levels.set(at, (levels.get(at) ?? new Set()).add(`c:${s.commitmentId}`));
   });
   return levels;

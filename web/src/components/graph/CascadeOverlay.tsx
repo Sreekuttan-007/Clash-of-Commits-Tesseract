@@ -54,7 +54,7 @@ function useNarration({ cascade, schedule }: PlayerState, ecosystem: Ecosystem):
         color: "var(--color-amber)",
       },
       ...cascade.steps.map((s, i) => ({
-        at: schedule.startMs[i]! + ARRIVAL_MS,
+        at: (schedule.startMs[i] ?? 0) + ARRIVAL_MS,
         text: caption(s, ecosystem),
         color: CASCADE_COLOR[s.kind],
       })),
@@ -70,7 +70,7 @@ function payoutTimeline({ cascade, schedule }: PlayerState): { at: number; total
   cascade.steps.forEach((s, i) => {
     if (s.kind !== "paid") return;
     running += s.amountWei;
-    timeline.push({ at: schedule.startMs[i]! + ARRIVAL_MS, total: running });
+    timeline.push({ at: (schedule.startMs[i] ?? 0) + ARRIVAL_MS, total: running });
   });
   return timeline;
 }

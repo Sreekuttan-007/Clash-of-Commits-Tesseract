@@ -225,7 +225,7 @@ function triggerEdges(eco: Ecosystem, pulses: readonly Pulse[]): Edge[] {
       const upstreamTrigger = c.trigger === TriggerKind.UpstreamEvent;
       return {
         id: `fire:${c.id}`,
-        source: upstreamTrigger ? projectNodeId(c.source) : commitmentNodeId(c.parentId!),
+        source: upstreamTrigger || c.parentId === null ? projectNodeId(c.source) : commitmentNodeId(c.parentId),
         target: commitmentNodeId(c.id),
         type: "pulse",
         data: pulseFor(c.id),

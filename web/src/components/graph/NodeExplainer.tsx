@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { Sparkles, X } from "lucide-react";
 import { useDeployment } from "@/hooks/deployment";
 import type { Ecosystem } from "@/lib/domain";
@@ -14,16 +14,19 @@ function useExplanation(facts: string | undefined) {
   const { relayerUrl } = useDeployment();
   return useQuery({
     queryKey: ["explain", facts],
-    enabled: facts !== undefined,
     // No client cache, so every click shows the loading bubble; the relayer caches the Groq answer.
     gcTime: 0,
-    queryFn: async ({ signal }) => {
-      const [ai] = await Promise.all([
-        fetchExplanation(relayerUrl, facts!, signal),
-        new Promise((r) => setTimeout(r, MIN_THINKING_MS)),
-      ]);
-      return { ai };
-    },
+    // Nothing selected: skipToken keeps the query idle, exactly like `enabled: false`.
+    queryFn:
+      facts === undefined
+        ? skipToken
+        : async ({ signal }) => {
+            const [ai] = await Promise.all([
+              fetchExplanation(relayerUrl, facts, signal),
+              new Promise((r) => setTimeout(r, MIN_THINKING_MS)),
+            ]);
+            return { ai };
+          },
   });
 }
 

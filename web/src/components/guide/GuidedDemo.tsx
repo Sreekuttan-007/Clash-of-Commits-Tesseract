@@ -228,7 +228,7 @@ export function GuidedDemo({
     afterReset: onReset,
   });
 
-  const track = TRACKS.find((t) => t.id === trackId) ?? TRACKS[0]!;
+  const track = TRACKS.find((t) => t.id === trackId) ?? TRACKS[0];
   const state: DemoState = { ecosystem, activity, acknowledged: runner.acknowledged };
   const { done, next, finished } = trackProgress(track, state);
   const needsReset = track.id === "advisory" && !done[0] && chainHasMoved(state);

@@ -171,7 +171,7 @@ export const ADVISORY_TRACK: DemoTrack = {
   ],
 };
 
-export const TRACKS: readonly DemoTrack[] = [RELEASE_TRACK, ADVISORY_TRACK];
+export const TRACKS: readonly [DemoTrack, ...DemoTrack[]] = [RELEASE_TRACK, ADVISORY_TRACK];
 
 /** Where a track stands: which steps are done and which one is next (undefined when finished). */
 export function trackProgress(track: DemoTrack, state: DemoState) {

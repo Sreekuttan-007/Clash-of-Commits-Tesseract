@@ -1,7 +1,7 @@
 import { createConnector } from "wagmi";
 import { isDevSignedIn, setDevSignedIn } from "./devSession";
 import type { Wallet } from "@rainbow-me/rainbowkit";
-import { getAddress, numberToHex, type Address, type EIP1193RequestFn } from "viem";
+import { getAddress, numberToHex, zeroAddress, type Address, type EIP1193RequestFn } from "viem";
 
 /**
  * A development wallet backed by Anvil's unlocked accounts. It speaks EIP-1193 to the node
@@ -98,7 +98,8 @@ function createProvider(options: DevWalletOptions, initial: Address) {
 
 function devWalletConnector(options: DevWalletOptions) {
   return createConnector((config) => {
-    const first = options.accounts[0]!;
+    // deployment.json always lists the personas; an empty list leaves the wallet on the zero address.
+    const first = options.accounts[0] ?? zeroAddress;
     const provider = createProvider(options, first);
 
     devWalletControl.select = (address) => {

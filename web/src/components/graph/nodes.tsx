@@ -91,16 +91,13 @@ const STRIPE: Record<string, string> = {
 /** Selecting happens through a real button, so keyboard and screen reader users can reach it. */
 export function ProjectNode({ data }: NodeProps) {
   const d = data as ProjectNodeData & { onSelect: () => void };
-  const source = d.cascade?.source;
+  // Set only on the project the cascade starts from.
+  const fire = d.cascade?.source ? d.cascade : undefined;
   return (
     <div style={{ width: 290 }} className="relative">
-      {source && (
+      {fire && (
         // Shockwave: the cascade starts here.
-        <span
-          key={`shock-${d.cascade!.key}`}
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-1/2 -z-10"
-        >
+        <span key={`shock-${fire.key}`} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10">
           {[0, 260].map((delay) => (
             <span
               key={delay}
@@ -119,9 +116,9 @@ export function ProjectNode({ data }: NodeProps) {
       <button
         type="button"
         onClick={d.onSelect}
-        key={source ? `fire-${d.cascade!.key}` : "idle"}
-        className={cn(ring(d.affected, d.selected), "flex items-center gap-3 p-3", source && "kc-fire")}
-        style={source ? ({ "--kc-color": "var(--color-amber)" } as React.CSSProperties) : undefined}
+        key={fire ? `fire-${fire.key}` : "idle"}
+        className={cn(ring(d.affected, d.selected), "flex items-center gap-3 p-3", fire && "kc-fire")}
+        style={fire ? ({ "--kc-color": "var(--color-amber)" } as React.CSSProperties) : undefined}
       >
         {/* The visible text is the accessible name (WCAG 2.5.3); sr-only text adds context. */}
         <Avatar seed={d.maintainer} label={shortName(d.name)} size={40} />

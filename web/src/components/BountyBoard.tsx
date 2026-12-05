@@ -33,7 +33,7 @@ function WithdrawCard() {
   const { data: pending } = useReadContract({
     ...vault,
     functionName: "pendingOf",
-    args: [address!],
+    args: address ? [address] : undefined,
     query: { enabled: !!address, refetchInterval: BALANCE_REFRESH_MS },
   });
   const owed = pending ?? 0n;

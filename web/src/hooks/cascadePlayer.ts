@@ -22,7 +22,8 @@ export function scheduleCascade(cascade: Cascade): Schedule {
   const levelOf: number[] = [];
   let level = 0;
   cascade.steps.forEach((s, i) => {
-    if (i > 0 && s.depth !== cascade.steps[i - 1]!.depth) level++;
+    const previous = cascade.steps[i - 1];
+    if (previous && s.depth !== previous.depth) level++;
     levelOf.push(level);
   });
   const levels = level + 1;

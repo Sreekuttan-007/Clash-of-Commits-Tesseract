@@ -61,7 +61,7 @@ export function nodeEffects(playback: PlayerState, eco: Ecosystem): Map<number, 
     const commitment = eco.commitments.find((x) => x.id === step.commitmentId);
     effects.set(step.commitmentId, {
       key,
-      delayMs: effects.get(step.commitmentId)?.delayMs ?? schedule.startMs[i]!,
+      delayMs: effects.get(step.commitmentId)?.delayMs ?? schedule.startMs[i] ?? 0,
       kind: step.kind,
       amountWei: step.amountWei,
       leftPct: escrowLeftPct(step, commitment),
@@ -156,7 +156,7 @@ interface Spread {
 
 /** One breadth-first step: every unvisited neighbour of `node` is reached one hop later. */
 function spreadFrom(node: string, edges: readonly Pick<Edge, "id" | "source" | "target">[], spread: Spread): void {
-  const depth = spread.hops.get(node)!;
+  const depth = spread.hops.get(node) ?? 0;
   for (const e of edges) {
     const forward = e.source === node;
     if (!forward && e.target !== node) continue;

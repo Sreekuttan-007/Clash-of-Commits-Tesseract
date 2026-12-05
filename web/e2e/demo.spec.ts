@@ -59,6 +59,8 @@ test("the demo flow: release, claim, approve, cascade, withdraw", async ({ page 
   await page.getByRole("tab", { name: "Bounty board" }).click();
   await expect(page.getByText("1 ETH").first()).toBeVisible();
   await page.getByRole("button", { name: "Withdraw" }).click();
-  await expect(page.getByText("Withdraw: confirmed").or(page.getByTestId("tx-live-region").filter({ hasText: "confirmed" }))).toBeAttached();
+  await expect(
+    page.getByText("Withdraw: confirmed").or(page.getByTestId("tx-live-region").filter({ hasText: "confirmed" })),
+  ).toBeAttached();
   await shot(page, "05-withdrawn");
 });

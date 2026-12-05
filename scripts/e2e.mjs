@@ -14,12 +14,26 @@ const env = loadDevEnv();
 const deployment = JSON.parse(readFileSync(join(root, "deployments", `${env.CHAIN_ID}.json`), "utf8"));
 const abi = (name) => JSON.parse(readFileSync(join(root, "contracts/out", `${name}.sol`, `${name}.json`), "utf8")).abi;
 
-const chain = { id: Number(env.CHAIN_ID), name: "local", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [env.RPC_URL] } } };
+const chain = {
+  id: Number(env.CHAIN_ID),
+  name: "local",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: { default: { http: [env.RPC_URL] } },
+};
 const publicClient = createPublicClient({ chain, transport: http() });
 const wallet = (index) => createWalletClient({ account: anvilAccount(index), chain, transport: http() });
 
 const [LIB_A, B, C, CONTRIBUTOR] = [3, 4, 5, 6];
-const Status = { PendingApproval: 0, Open: 1, Triggered: 2, Submitted: 3, Paused: 4, Executed: 5, Refunded: 6, Drained: 7 };
+const Status = {
+  PendingApproval: 0,
+  Open: 1,
+  Triggered: 2,
+  Submitted: 3,
+  Paused: 4,
+  Executed: 5,
+  Refunded: 6,
+  Drained: 7,
+};
 
 const contracts = {
   engine: { address: deployment.engine, abi: abi("CommitmentEngine") },
@@ -29,7 +43,8 @@ const contracts = {
   registry: { address: deployment.registry, abi: abi("ProjectRegistry") },
 };
 
-const read = (contract, functionName, args = []) => publicClient.readContract({ ...contracts[contract], functionName, args });
+const read = (contract, functionName, args = []) =>
+  publicClient.readContract({ ...contracts[contract], functionName, args });
 async function send(index, contract, functionName, args = []) {
   const hash = await wallet(index).writeContract({ ...contracts[contract], functionName, args });
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -58,7 +73,8 @@ const projectC = keccak256(toBytes("acme/project-c"));
 assert.ok(await read("registry", "dependsOn", [projectB, libA]));
 assert.ok(await read("registry", "dependsOn", [projectC, libA]));
 assert.equal(await read("engine", "commitmentCount"), 5n);
-for (const id of [0n, 1n, 2n, 3n, 4n]) assert.equal(await statusOf(id), Status.Open, "run against a freshly seeded chain");
+for (const id of [0n, 1n, 2n, 3n, 4n])
+  assert.equal(await statusOf(id), Status.Open, "run against a freshly seeded chain");
 console.log("   lib-a <- project-b, lib-a <- project-c; five commitments armed");
 
 // ---- Step 2: B's commitment and escrow --------------------------------------------------------

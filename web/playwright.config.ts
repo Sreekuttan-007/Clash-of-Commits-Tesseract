@@ -10,7 +10,12 @@ export default defineConfig({
   timeout: 120_000,
   workers: 1,
   reporter: [["list"]],
-  use: { baseURL: "http://localhost:5173", trace: "retain-on-failure", colorScheme: "dark", ...devices["Desktop Chrome"] },
+  use: {
+    baseURL: "http://localhost:5173",
+    trace: "retain-on-failure",
+    colorScheme: "dark",
+    ...devices["Desktop Chrome"],
+  },
   webServer: {
     command: "npm run dev",
     cwd: "..",

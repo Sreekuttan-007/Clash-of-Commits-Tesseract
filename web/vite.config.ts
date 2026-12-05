@@ -34,7 +34,13 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
       // Generated ABIs, the entry point, test fixtures and the WebGL scene are not unit-testable logic.
-      exclude: ["src/generated/**", "src/main.tsx", "src/test-*.{ts,tsx}", "src/**/*.test.{ts,tsx}", "src/components/login/BlockScene.tsx"],
+      exclude: [
+        "src/generated/**",
+        "src/main.tsx",
+        "src/test-*.{ts,tsx}",
+        "src/**/*.test.{ts,tsx}",
+        "src/components/login/BlockScene.tsx",
+      ],
       reporter: ["text-summary", "json-summary"],
     },
   },

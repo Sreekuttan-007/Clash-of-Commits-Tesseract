@@ -14,7 +14,12 @@ export function contentSecurityPolicy(): Plugin {
       order: "post",
       handler(html) {
         const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)];
-        const hashes = inline.map((m) => `'sha256-${createHash("sha256").update(m[1] ?? "").digest("base64")}'`);
+        const hashes = inline.map(
+          (m) =>
+            `'sha256-${createHash("sha256")
+              .update(m[1] ?? "")
+              .digest("base64")}'`,
+        );
         const policy = [
           "default-src 'self'",
           `script-src 'self' ${hashes.join(" ")}`,

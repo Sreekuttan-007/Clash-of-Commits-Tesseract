@@ -14,7 +14,12 @@ const env = loadDevEnv();
 const deployment = JSON.parse(readFileSync(join(root, "deployments", `${env.CHAIN_ID}.json`), "utf8"));
 const abi = (name) => JSON.parse(readFileSync(join(root, "contracts/out", `${name}.sol`, `${name}.json`), "utf8")).abi;
 
-const chain = { id: Number(env.CHAIN_ID), name: "local", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [env.RPC_URL] } } };
+const chain = {
+  id: Number(env.CHAIN_ID),
+  name: "local",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: { default: { http: [env.RPC_URL] } },
+};
 const publicClient = createPublicClient({ chain, transport: http() });
 const wallet = (index) => createWalletClient({ account: anvilAccount(index), chain, transport: http() });
 
@@ -33,7 +38,8 @@ async function send(index, contract, functionName, args = []) {
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== "success") throw new Error(`${functionName} reverted`);
 }
-const statusOf = async (id) => (await publicClient.readContract({ ...contracts.engine, functionName: "getCommitment", args: [id] })).status;
+const statusOf = async (id) =>
+  (await publicClient.readContract({ ...contracts.engine, functionName: "getCommitment", args: [id] })).status;
 const pause = () => new Promise((resolve) => setTimeout(resolve, pauseMs));
 
 async function step(text, action) {
@@ -49,11 +55,19 @@ if ((await statusOf(0n)) !== Status.Triggered) {
 
 const pr = (repo, number) => keccak256(toBytes(`https://github.com/acme/${repo}/pull/${number}`));
 
-await step("contributor submits the migration PR for #0 (project-b)", () => send(CONTRIBUTOR, "engine", "submitFix", [0n, pr("project-b", 7)]));
+await step("contributor submits the migration PR for #0 (project-b)", () =>
+  send(CONTRIBUTOR, "engine", "submitFix", [0n, pr("project-b", 7)]),
+);
 await step("project-b's maintainer approves: #0 pays, #2 pays, #1 opens", () => send(B, "approval", "approve", [0n]));
-await step("contributor submits the migration PR for #1 (project-c)", () => send(CONTRIBUTOR, "engine", "submitFix", [1n, pr("project-c", 9)]));
+await step("contributor submits the migration PR for #1 (project-c)", () =>
+  send(CONTRIBUTOR, "engine", "submitFix", [1n, pr("project-c", 9)]),
+);
 await step("project-c's maintainer approves: #1 pays, #3 pays", () => send(C, "approval", "approve", [1n]));
 await step("contributor withdraws the bounties", () => send(CONTRIBUTOR, "vault", "withdraw"));
 
 const done = await Promise.all([0n, 1n, 2n, 3n].map(statusOf));
-console.log(done.every((s) => s === Status.Executed) ? "Cascade complete: #0 to #3 paid out." : `Finished, statuses: ${done.join(",")}`);
+console.log(
+  done.every((s) => s === Status.Executed)
+    ? "Cascade complete: #0 to #3 paid out."
+    : `Finished, statuses: ${done.join(",")}`,
+);

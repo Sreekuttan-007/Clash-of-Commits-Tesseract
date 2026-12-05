@@ -34,11 +34,15 @@ async function waitForChain(url, attempts = 60) {
  */
 async function waitForWallClock(url) {
   const rpc = async (method) =>
-    (await (await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: ["latest", false] }),
-    })).json()).result;
+    (
+      await (
+        await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: ["latest", false] }),
+        })
+      ).json()
+    ).result;
   const chainTime = Number.parseInt((await rpc("eth_getBlockByNumber")).timestamp, 16);
   const wait = chainTime + 1 - Math.floor(Date.now() / 1000);
   if (wait > 0) {
@@ -49,11 +53,12 @@ async function waitForWallClock(url) {
 
 function runScript(name) {
   log(`forge script ${name}`);
-  const result = spawnSync(
-    "forge",
-    ["script", `script/${name}`, "--rpc-url", env.RPC_URL, "--broadcast", "--slow"],
-    { cwd: join(root, "contracts"), env, stdio: "inherit", shell: process.platform === "win32" },
-  );
+  const result = spawnSync("forge", ["script", `script/${name}`, "--rpc-url", env.RPC_URL, "--broadcast", "--slow"], {
+    cwd: join(root, "contracts"),
+    env,
+    stdio: "inherit",
+    shell: process.platform === "win32",
+  });
   if (result.status !== 0) throw new Error(`forge script ${name} failed`);
 }
 
